@@ -7,7 +7,7 @@ use rm_signoff::SignoffEvent;
 use rm_witness::LedgerEvent;
 
 impl Workspace {
-    pub(crate) fn activity(&self) -> Vec<String> {
+    pub(crate) fn activity(&self, ledger: &rm_witness::Ledger) -> Vec<String> {
         let mut out = Vec::new();
         for e in self.patterns.events() {
             out.push(match e {
@@ -36,15 +36,14 @@ impl Workspace {
                 "Change plan for the new platform: {inserts} inserts, {updates} updates, {deletes} deletes"
             ));
         }
-        let sealed: usize = self
-            .ledger
+        let sealed: usize = ledger
             .events()
             .iter()
             .map(|LedgerEvent::EpochSealed { records, .. }| records)
             .sum();
         out.push(format!(
             "{sealed} journal entries witnessed, {} of them reopenings",
-            self.ledger.reopenings()
+            ledger.reopenings()
         ));
         out
     }

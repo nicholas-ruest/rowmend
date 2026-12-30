@@ -16,7 +16,7 @@ impl Workspace {
         let mut next = self.session.clone();
         let mut book = self.patterns.clone();
         let count = book.accept(id, side, &mut next).map_err(refuse)?;
-        self.commit(next)?;
+        self.commit(next);
         self.patterns = book;
         Ok(count)
     }
@@ -68,7 +68,7 @@ impl Workspace {
             .collect()
     }
 
-    pub(crate) fn signoff_view(&self) -> SignoffView {
+    pub(crate) fn signoff_view(&self, ledger: &rm_witness::Ledger) -> SignoffView {
         let open = self.probe().cells.len();
         let (state, detail) = match self.signoff.standing() {
             Standing::Open if open > 0 => (
@@ -91,7 +91,7 @@ impl Workspace {
                 "stale",
                 format!(
                     "Approval withdrawn: {} journal entries were written since it was submitted.",
-                    self.ledger.written_since(*entries)
+                    ledger.written_since(*entries)
                 ),
             ),
         };

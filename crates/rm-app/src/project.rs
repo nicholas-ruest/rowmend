@@ -232,6 +232,8 @@ pub(crate) fn view(w: &Workspace) -> View {
         let column = (c.column != PRESENCE).then(|| current.columns[c.column].clone());
         (current.rows[c.row].key.clone(), column)
     });
+    // The session only ever holds a journal the witness log can record.
+    let ledger = w.ledger().ok();
     let journal = w
         .session
         .events()
@@ -240,7 +242,7 @@ pub(crate) fn view(w: &Workspace) -> View {
         .map(|(index, e)| JournalView {
             index,
             text: describe(e),
-            link: w.ledger.link_hex(index),
+            link: ledger.as_ref().map_or_else(String::new, |l| l.link_hex(index)),
         })
         .collect();
     let identical = original.rows.len() - navigator.len();
@@ -257,7 +259,7 @@ pub(crate) fn view(w: &Workspace) -> View {
         root: rm_notary::root(&w.entries()),
         report: w.report.clone(),
         patterns: w.pattern_views(),
-        signoff: w.signoff_view(),
-        activity: w.activity(),
+        signoff: ledger.as_ref().map_or_else(Default::default, |l| w.signoff_view(l)),
+        activity: ledger.as_ref().map_or_else(Vec::new, |l| w.activity(l)),
     }
 }

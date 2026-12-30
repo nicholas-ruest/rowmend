@@ -93,7 +93,7 @@ pub struct PatternView {
 }
 
 /// Sign-off standing.
-#[derive(Clone, Debug, Serialize, ts_rs::TS)]
+#[derive(Clone, Debug, Default, Serialize, ts_rs::TS)]
 pub struct SignoffView {
     /// `locked`, `open`, `submitted`, `approved` or `stale`.
     pub state: String,

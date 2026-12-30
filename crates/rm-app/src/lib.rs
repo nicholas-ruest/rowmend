@@ -14,7 +14,7 @@ pub use view::{
 
 use rm_checks::Check;
 use rm_pattern::PatternBook;
-use rm_signoff::{Signoff, SignoffEvent};
+use rm_signoff::{Signoff, SignoffEvent, Standing};
 use rm_witness::{Kind, Ledger};
 use rm_identity::Indexed;
 use rm_merge::merge;
@@ -99,7 +99,6 @@ pub struct Workspace {
     report: Vec<String>,
     patterns: PatternBook,
     signoff: Signoff,
-    ledger: Ledger,
     binding: String,
 }
 
@@ -167,7 +166,6 @@ impl Workspace {
             report,
             patterns,
             signoff: Signoff::default(),
-            ledger: Ledger::record(&binding, &[]).map_err(refuse)?,
             binding,
         })
     }
@@ -200,19 +198,21 @@ impl Workspace {
         format!("{}:{}", self.binding, rm_notary::root(&self.entries()))
     }
 
-    /// Installs a new journal: the ledger is rewritten and stale approvals fall.
-    fn commit(&mut self, next: Session) -> Result<(), Refused> {
-        let previous = std::mem::replace(&mut self.session, next);
-        match Ledger::record(&self.binding, &self.witnessed()) {
-            Ok(ledger) => self.ledger = ledger,
-            Err(e) => {
-                self.session = previous;
-                return Err(refuse(e));
-            }
+    /// The journal written through the witness log.
+    fn ledger(&self) -> Result<Ledger, Refused> {
+        Ledger::record(&self.binding, &self.witnessed()).map_err(refuse)
+    }
+
+    /// Installs a new journal; an approval of the old state falls.
+    fn commit(&mut self, next: Session) {
+        self.session = next;
+        if matches!(
+            self.signoff.standing(),
+            Standing::Submitted { .. } | Standing::Approved { .. }
+        ) {
+            let digest = self.state_digest();
+            self.signoff.observe(&digest);
         }
-        let digest = self.state_digest();
-        self.signoff.observe(&digest);
-        Ok(())
     }
 
     fn probe(&self) -> rm_necessity::Necessity {
@@ -243,7 +243,7 @@ impl Workspace {
             next.revert(&at, "reviewer").map_err(refuse)?;
         }
         next.decide(at, value, "reviewer").map_err(refuse)?;
-        self.commit(next)?;
+        self.commit(next);
         Ok(rm_necessity::newly_settled(&before, &self.probe())
             .iter()
             .map(|e| self.checks[e.check].text.clone())
@@ -258,7 +258,8 @@ impl Workspace {
         };
         let mut next = self.session.clone();
         next.revert(&at, "reviewer").map_err(refuse)?;
-        self.commit(next)
+        self.commit(next);
+        Ok(())
     }
 
     /// Reopens the most recent decision that is still in force.
@@ -291,7 +292,7 @@ impl Workspace {
             };
             next.decide(at, p.value, "rules").map_err(refuse)?;
         }
-        self.commit(next)?;
+        self.commit(next);
         Ok(count)
     }
 
@@ -300,7 +301,7 @@ impl Workspace {
         rm_workspace::save(&Snapshot {
             inputs: self.inputs.clone(),
             events: self.session.events().to_vec(),
-            witness: self.ledger.links(),
+            witness: self.ledger()?.links(),
             signoff: self.signoff.events().to_vec(),
         })
         .map_err(refuse)
@@ -312,7 +313,6 @@ impl Workspace {
         let mut w = Workspace::open(s.inputs)?;
         w.session = Session::replay(w.session.base().clone(), &s.events).map_err(refuse)?;
         Ledger::verify(&s.witness, &w.binding, &w.witnessed()).map_err(refuse)?;
-        w.ledger = Ledger::record(&w.binding, &w.witnessed()).map_err(refuse)?;
         w.signoff = Signoff::replay(&s.signoff).map_err(refuse)?;
         let digest = w.state_digest();
         w.signoff.observe(&digest);
