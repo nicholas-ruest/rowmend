@@ -13,6 +13,9 @@ cargo test -p ruflo-kernel --locked
 cargo test --release -p rm-bench --locked -- --ignored --nocapture
 cargo build --workspace --release --locked
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace "${THIRD[@]}" --no-deps --locked
+# Cargo reuses an earlier extraction of an unpublished crate at the same version; verify fresh sources.
+for c in crates/*; do rm -rf "${CARGO_HOME:-$HOME/.cargo}"/registry/src/-*/"$(basename "$c")-0.1.0"; done
+cargo clean "${OWN[@]}" # only this workspace's crates; drops artifacts built from that stale copy
 cargo package --workspace --locked --allow-dirty
 for c in crates/*; do grep -q 'forbid(unsafe_code)' "$c/src/lib.rs" || { echo "missing forbid(unsafe_code): $c"; exit 1; }; done
 cargo audit
