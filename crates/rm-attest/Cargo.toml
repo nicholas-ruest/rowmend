@@ -1,0 +1,13 @@
+[package]
+name = "rm-attest"
+description = "Ed25519-signed cutover receipts on ruflo-kernel witness manifests"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+ruflo-kernel.workspace = true
+ed25519-dalek.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
