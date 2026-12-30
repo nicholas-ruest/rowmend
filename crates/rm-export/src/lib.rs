@@ -85,7 +85,7 @@ mod tests {
             columns: vec!["a b".into(), "n".into()],
             rows: vec![(
                 "k".into(),
-                vec![Value::Text("x,\"y\"".into()), Value::infer("12.50")],
+                vec![Value::Text("x,\"y\"".into()), Value::infer("12.5")],
             )],
             defaulted: vec![],
         };

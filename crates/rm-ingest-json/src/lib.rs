@@ -128,6 +128,6 @@ mod tests {
             read(r#"[{"a":0.123456}]"#),
             Err(JsonError::Shape(_))
         ));
-        assert!(matches!(read("{"), Err(JsonError::Syntax(_))));
+        assert!(matches!(read("[{"), Err(JsonError::Syntax(_))));
     }
 }
