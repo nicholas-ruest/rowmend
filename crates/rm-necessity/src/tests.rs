@@ -13,7 +13,7 @@ fn next(s: &mut u64) -> u64 {
 fn cell(s: &mut u64, values: &[Value]) -> Cell {
     let a = values[next(s) as usize % values.len()].clone();
     let b = values[next(s) as usize % values.len()].clone();
-    if a == b || next(s) % 2 == 0 {
+    if a == b || next(s).is_multiple_of(2) {
         return Cell::Settled(a);
     }
     Cell::Open(vec![
@@ -39,7 +39,7 @@ fn dataset(seed: u64) -> Merged {
     let rows = (0..4)
         .map(|i| Row {
             key: format!("k{i}"),
-            presence: if next(&mut s) % 4 == 0 {
+            presence: if next(&mut s).is_multiple_of(4) {
                 cell(&mut s, &flags)
             } else {
                 Cell::Settled(Value::Bool(true))

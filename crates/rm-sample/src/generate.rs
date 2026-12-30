@@ -58,7 +58,7 @@ pub fn scenario(seed: u64, rows: usize) -> Scenario {
                 l[c] = field(&mut s, c, r);
                 rt[c] = field(&mut s, c, r);
             }
-            t.push(next(&mut s) % 2 == 0);
+            t.push(next(&mut s).is_multiple_of(2));
         }
         base.push(b);
         left.push(l);
