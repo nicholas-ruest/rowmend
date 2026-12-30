@@ -70,7 +70,7 @@ max seats where plan = \"Enterprise\"";
 /// A starting rule set.
 pub const RULES: &str = "# sides holds each export's value: \"left\" legacy, \"right\" new, \"base\" snapshot.
 def resolve(key, column, sides):
-    if column in (\"company\", \"billing_email\", \"seats\"):
+    if column in (\"company\", \"billing_email\", \"mrr\"):
         return \"right\"
     return None
 ";
