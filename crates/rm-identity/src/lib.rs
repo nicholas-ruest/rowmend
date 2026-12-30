@@ -32,11 +32,13 @@ pub struct Indexed<'a> {
     pub table: &'a Table,
     /// Key text to row position, ordered by key.
     pub rows: BTreeMap<String, usize>,
+    /// Name of the key column.
+    pub key: &'a str,
 }
 
 impl<'a> Indexed<'a> {
     /// Indexes a table by `key`; duplicates and blanks are refused.
-    pub fn new(table: &'a Table, key: &str) -> Result<Indexed<'a>, IdentityError> {
+    pub fn new(table: &'a Table, key: &'a str) -> Result<Indexed<'a>, IdentityError> {
         let k = table
             .col(key)
             .ok_or_else(|| IdentityError::NoKey(key.to_owned()))?;
@@ -50,7 +52,7 @@ impl<'a> Indexed<'a> {
                 return Err(IdentityError::Duplicate(id));
             }
         }
-        Ok(Indexed { table, rows })
+        Ok(Indexed { table, rows, key })
     }
 
     /// Domain event: every row received a unique identity.

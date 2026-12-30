@@ -23,11 +23,42 @@ fn rows(t: &Table, key: &str, columns: &[String]) -> Result<Rows, Refused> {
 }
 
 impl Workspace {
+    /// The target has only the columns its own export carries.
+    fn target_columns(&self, merged: &[String]) -> Vec<String> {
+        merged
+            .iter()
+            .filter(|c| self.right.col(c).is_some())
+            .cloned()
+            .collect()
+    }
+
     pub(crate) fn plan(&self) -> Result<Plan, Refused> {
         let output = rm_patch::materialize(&self.session.current(), Side::Right);
-        let desired: Rows = output.rows.iter().cloned().collect();
-        let current = rows(&self.right, &self.inputs.key, &output.columns)?;
-        Plan::draft(output.columns, &self.inputs.key, &current, &desired).map_err(refuse)
+        let columns = self.target_columns(&output.columns);
+        let at: Vec<usize> = columns
+            .iter()
+            .filter_map(|c| output.columns.iter().position(|x| x == c))
+            .collect();
+        let current = rows(&self.right, &self.inputs.key, &columns)?;
+        let mapping = Mapping::parse(&self.inputs.mapping).map_err(refuse)?;
+        let desired: Rows = output
+            .rows
+            .iter()
+            .map(|(key, cells)| {
+                let now = current.get(key);
+                let cells = at
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &from)| match now.map(|r| &r[i]) {
+                        // A declared equivalence is not a change to the target.
+                        Some(have) if mapping.same(&columns[i], have, &cells[from]) => have.clone(),
+                        _ => cells[from].clone(),
+                    })
+                    .collect();
+                (key.clone(), cells)
+            })
+            .collect();
+        Plan::draft(columns, &self.inputs.key, &current, &desired).map_err(refuse)
     }
 
     /// Checks a fresh export of the target against the plan's expectations.
@@ -35,7 +66,7 @@ impl Workspace {
         let mapping = Mapping::parse(&self.inputs.mapping).map_err(refuse)?;
         let raw = read("Fresh", &Source { format, text })?;
         let fresh = mapping.apply(&raw).map_err(refuse)?;
-        let columns = self.session.base().columns.clone();
+        let columns = self.target_columns(&self.session.base().columns);
         if let Some(missing) = columns.iter().find(|c| fresh.col(c).is_none()) {
             return Err(Refused(format!("the fresh export has no {missing} column")));
         }

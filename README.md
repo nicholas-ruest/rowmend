@@ -14,7 +14,7 @@ It is for the person who owns a system cutover: billing, CRM or account data exp
 | Project | Maintainer | License | Release and revision | Role and source location | Tested success / rejection | Without it |
 |---|---|---|---|---|---|---|
 | [facebook/starlark-rust](https://github.com/facebook/starlark-rust) | Meta | Apache-2.0 | 0.14.3 @ `e6bcc4effd90` | runs and lints your resolution rules; `crates/rm-policy` | proposals applied / runaway or wrong-typed rules refused | no rule-based resolution |
-| [amazon-ion/ion-rust](https://github.com/amazon-ion/ion-rust) | Amazon | Apache-2.0 | 1.4.0 @ `e3f830e48db4` | typed Ion input and export; `crates/rm-ingest-ion`, `crates/rm-export` | typed values round-trip / malformed stream refused | no Ion exports, decimals lose their type |
+| [amazon-ion/ion-rust](https://github.com/amazon-ion/ion-rust) | Amazon | Apache-2.0 | 1.4.0 @ `e3f830e48db4` | typed Ion text input, and read-back verification of the Ion export; `crates/rm-ingest-ion`, `crates/rm-export` | typed values read / malformed stream refused | no Ion input, and Ion output goes unverified |
 | [microsoft/monaco-editor](https://github.com/microsoft/monaco-editor) | Microsoft | MIT | 0.58.0, tag `a310cd1f26fa` | rules language with column completion, hover and live Rust diagnostics; character diff of long values; `web/src/monaco.ts` | completion, markers and diff journeys / error marked, data unchanged | no completion, inline diagnostics or character-level comparison |
 
 ### ruvnet
@@ -92,6 +92,8 @@ No server, telemetry or network calls after load. Exports stay in memory; saving
 - Reverse patches restore each export as mapped. Ignored columns, original headers and row order are not in them; keep the original files.
 - Rules are stopped after 4 seconds.
 - Completion enumeration is capped per record; past the cap a cell is treated as needed.
+- The browser opens text files only, so binary Ion needs converting to text first; Ion timestamps are read as text.
+- The change plan and SQL use the canonical column names after `rename`; if your mapping renames target columns, rename them back before running.
 - Sign-off names are typed, not authenticated. The SQL has a placeholder table name and no column types; review it before running.
 - Not a migration runner, no shared team state.
 - Patterns, sign-off and the change plan are not covered by the benchmark; no measured benefit is claimed for them.

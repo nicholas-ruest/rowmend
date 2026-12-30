@@ -181,6 +181,8 @@ pub fn merge(base: Option<&Indexed>, left: &Indexed, right: &Indexed, same: &Sam
                 .map(|col| {
                     let b = anc.and_then(|b| b.value(key, col));
                     match (left.value(key, col), right.value(key, col)) {
+                        // Rows were matched by the key text: its type is not a conflict.
+                        (Some(_), Some(z)) if col == left.key => Cell::Settled(z.clone()),
                         (Some(a), Some(z)) => choose(b, a, z, &|x, y| same(col, x, y)),
                         (Some(a), None) => Cell::Settled(a.clone()),
                         (None, Some(z)) => Cell::Settled(z.clone()),

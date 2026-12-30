@@ -321,6 +321,16 @@ impl Workspace {
         w.signoff = Signoff::replay(&s.signoff).map_err(refuse)?;
         let digest = w.state_digest();
         w.signoff.observe(&digest);
+        // A file cannot carry a submission the commands would have refused.
+        if matches!(
+            w.signoff.standing(),
+            Standing::Submitted { .. } | Standing::Approved { .. }
+        ) && !w.probe().cells.is_empty()
+        {
+            return Err(Refused(
+                "the saved sign-off covers a state with open checks".into(),
+            ));
+        }
         Ok(w)
     }
 

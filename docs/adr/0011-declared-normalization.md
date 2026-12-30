@@ -10,7 +10,7 @@ Whether `AP@x` and `ap@x` are the same address is a business fact. So is whether
 - `casefold` and `trim` statements per column in the mapping.
 
 ## Decision
-`rm-schema` applies declared equivalences to comparison only; the legacy spelling is what gets kept when two values compare equal. Renames are applied first and may never make two columns collide.
+`rm-schema` applies declared equivalences to comparison only; the legacy spelling is what gets kept when two values compare equal, and the change plan leaves the target's own spelling untouched when the two are equivalent. Renames are applied first and may never make two columns collide.
 
 ## Tradeoffs
 Users write extra lines, and the line format cannot express richer rules such as phone number formats.

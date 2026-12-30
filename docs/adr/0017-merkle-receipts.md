@@ -16,7 +16,7 @@ A row owner may need proof of one decision without receiving the whole journal, 
 A root alone is unsigned; it must travel inside the signed receipt or another trusted channel.
 
 ## Consequences
-One entry plus its proof can be handed over and checked against the root. The root is also half of the state digest approvals bind to (ADR 0032).
+The product verifies all proofs of a journal together; `rm-notary` can check a single entry, but no screen offers that yet. The root is also half of the state digest approvals bind to (ADR 0032).
 
 ## Validation
 `rm-notary` tamper and missing-entry tests; the receipt browser journey verifies an exported journal.

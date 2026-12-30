@@ -9,6 +9,7 @@
 #![forbid(unsafe_code)]
 
 use serde::{Deserialize, Serialize};
+use unicode_normalization::UnicodeNormalization;
 
 /// Longest accepted name.
 pub const MAX_NAME: usize = 64;
@@ -97,12 +98,23 @@ pub enum SignoffError {
     Full,
 }
 
+/// Characters that render as nothing and so cannot distinguish two people.
+fn invisible(c: char) -> bool {
+    matches!(c, '\u{ad}' | '\u{34f}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')
+}
+
 fn name(n: &str) -> Result<String, SignoffError> {
-    let n = n.trim();
+    let visible: String = n.chars().filter(|c| !invisible(*c)).nfc().collect();
+    let n = visible.split_whitespace().collect::<Vec<_>>().join(" ");
     if n.is_empty() || n.chars().count() > MAX_NAME || n.chars().any(char::is_control) {
         return Err(SignoffError::Name);
     }
-    Ok(n.to_owned())
+    Ok(n)
+}
+
+/// Case-insensitive identity of a cleaned name (upper then lower also folds `ß` to `ss`).
+fn folded(n: &str) -> String {
+    n.to_uppercase().to_lowercase()
 }
 
 /// The sign-off aggregate.
@@ -140,6 +152,9 @@ impl Signoff {
         ) {
             return Err(SignoffError::Already);
         }
+        if self.events.len() + 3 > MAX_HISTORY {
+            return Err(SignoffError::Full);
+        }
         self.record(SignoffEvent::Submitted {
             by: name(by)?,
             digest: digest.to_owned(),
@@ -158,7 +173,7 @@ impl Signoff {
             return Err(SignoffError::NotSubmitted);
         };
         let by = name(by)?;
-        if by.to_lowercase() == submitter.to_lowercase() {
+        if folded(&by) == folded(submitter) {
             return Err(SignoffError::SamePerson);
         }
         let digest = digest.clone();
@@ -173,12 +188,10 @@ impl Signoff {
         };
         if held != current {
             let digest = held.clone();
-            // A full history must still not keep a stale approval alive.
             let event = SignoffEvent::Invalidated { digest };
             self.apply(&event);
-            if self.events.len() < MAX_HISTORY {
-                self.events.push(event);
-            }
+            // `submit` reserved this slot.
+            self.events.push(event);
         }
     }
 
