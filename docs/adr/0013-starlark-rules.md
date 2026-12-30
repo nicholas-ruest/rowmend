@@ -1,21 +1,22 @@
-# ADR 0013: Express bulk rules in Starlark
-
+# ADR 0013: Bulk rules are Starlark, checked before they run
 Status: accepted (2026-12-29)
 
 ## Context
-Reviewers need to apply a policy to many optional conflicts.
+After the necessity filter there can still be hundreds of conflicts with an obvious policy ("the new platform owns plan names"). The rule language must be expressive, deterministic and safe to run on a stranger's file.
 
 ## Alternatives considered
-Fixed rule dropdowns; JavaScript eval; starlark-rust.
+- Dropdown rule builder: safe and too weak for conditions on several sides.
+- JavaScript `eval`: full access to the page and storage.
+- Meta's `starlark-rust`, a deterministic Python-like dialect without I/O.
 
 ## Decision
-resolve(key, column, sides) proposes a side; tick, heap and stack limits apply.
+`resolve(key, column, sides)` returns a side or None for every open cell. Execution has tick, heap and call-stack limits. `rm-policy::check` also parses and runs upstream lints without executing, and the editor shows those diagnostics while typing.
 
 ## Tradeoffs
-Binary size; users learn a small language.
+Starlark adds significant binary size. Its limits do not cover every costly builtin, which is why the browser adds a wall-clock stop (ADR 0014).
 
 ## Consequences
-Deterministic, no I/O.
+Proposals are data: they still pass the resolution aggregate, so a rule cannot introduce a value or overwrite a decision.
 
 ## Validation
-rm-policy hostile rule test.
+`rm-policy` tests for hostile loops, wrong return types, `load`, and line-numbered diagnostics.

@@ -14,6 +14,13 @@ impl Workspace {
                 serde_json::json!({ "root": rm_notary::root(&entries), "receipts": receipts });
             return serde_json::to_string_pretty(&doc).map_err(refuse);
         }
+        if kind == "signoff" {
+            let doc = serde_json::json!({
+                "state": self.state_digest(),
+                "history": self.signoff.events(),
+            });
+            return serde_json::to_string_pretty(&doc).map_err(refuse);
+        }
         let open = self.probe().cells.len();
         if open > 0 {
             return Err(Refused(format!(
@@ -51,11 +58,6 @@ impl Workspace {
         match kind {
             "plan" => Ok(self.plan()?.json()),
             "plan-sql" => Ok(self.plan()?.sql("target_table")),
-            "signoff" => serde_json::to_string_pretty(&serde_json::json!({
-                "state": self.state_digest(),
-                "history": self.signoff.events(),
-            }))
-            .map_err(refuse),
             "csv" => Ok(rm_export::csv(&output)),
             "json" => Ok(rm_export::json(&output)),
             "ion" => rm_export::ion(&output).map_err(refuse),
@@ -98,7 +100,11 @@ impl Workspace {
                 "change plan for the new platform, with rollback",
             ),
             ("plan-sql", "rowmend-plan.sql", "the same plan as SQL"),
-            ("signoff", "rowmend-signoff.json", "who submitted and approved"),
+            (
+                "signoff",
+                "rowmend-signoff.json",
+                "who submitted and approved",
+            ),
         ] {
             files.push((name, role, self.export(kind)?));
         }

@@ -158,7 +158,9 @@ impl Ledger {
             verify_chain_from(epoch, from.chain_hash(), from.next_sequence())
                 .map_err(|e| LedgerError::Chain(format!("{e:?}")))?;
             ledger.records.extend_from_slice(epoch);
-            ledger.anchors.push((from.chain_hash(), from.next_sequence()));
+            ledger
+                .anchors
+                .push((from.chain_hash(), from.next_sequence()));
             ledger.events.push(LedgerEvent::EpochSealed {
                 first: from.next_sequence(),
                 records: sealed.count(),

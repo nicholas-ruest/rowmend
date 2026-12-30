@@ -194,7 +194,14 @@ impl Signoff {
     fn apply(&mut self, event: &SignoffEvent) {
         let previous = std::mem::take(&mut self.standing);
         self.standing = match (event, previous) {
-            (SignoffEvent::Submitted { by, digest, entries }, _) => Standing::Submitted {
+            (
+                SignoffEvent::Submitted {
+                    by,
+                    digest,
+                    entries,
+                },
+                _,
+            ) => Standing::Submitted {
                 by: by.clone(),
                 digest: digest.clone(),
                 entries: *entries,
@@ -225,9 +232,11 @@ impl Signoff {
         let mut s = Signoff::default();
         for e in events {
             match e {
-                SignoffEvent::Submitted { by, digest, entries } => {
-                    s.submit(by, digest, *entries, 0)?
-                }
+                SignoffEvent::Submitted {
+                    by,
+                    digest,
+                    entries,
+                } => s.submit(by, digest, *entries, 0)?,
                 SignoffEvent::Approved { by, .. } => s.approve(by)?,
                 SignoffEvent::Invalidated { .. } => s.observe(""),
             }

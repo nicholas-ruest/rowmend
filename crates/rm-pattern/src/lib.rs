@@ -54,9 +54,9 @@ impl Relation {
                 let factor = [10, 100, 1000]
                     .into_iter()
                     .find(|f| l.0 != 0 && l.0.checked_mul(*f) == Some(r.0));
-                factor.map(Relation::Scaled).or_else(|| {
-                    r.0.checked_sub(l.0).map(|d| Relation::Offset(Dec(d)))
-                })
+                factor
+                    .map(Relation::Scaled)
+                    .or_else(|| r.0.checked_sub(l.0).map(|d| Relation::Offset(Dec(d))))
             }
             (Value::Text(l), Value::Text(r)) if l != r => {
                 let squash = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -142,7 +142,10 @@ impl PatternBook {
                 let side = |s| candidates.iter().find(|c| c.sides.contains(&s));
                 if let (Some(l), Some(r)) = (side(Side::Left), side(Side::Right)) {
                     if let Some(rel) = Relation::between(&l.value, &r.value) {
-                        groups.entry((column, rel)).or_default().push(row.key.clone());
+                        groups
+                            .entry((column, rel))
+                            .or_default()
+                            .push(row.key.clone());
                     }
                 }
             }
@@ -200,7 +203,12 @@ impl PatternBook {
         side: Side,
         session: &mut Session,
     ) -> Result<usize, PatternError> {
-        let column = self.patterns.get(id).ok_or(PatternError::Unknown)?.column.clone();
+        let column = self
+            .patterns
+            .get(id)
+            .ok_or(PatternError::Unknown)?
+            .column
+            .clone();
         let members = self.undecided(id, session);
         if members.is_empty() {
             return Err(PatternError::Nothing);
@@ -262,7 +270,10 @@ mod tests {
         assert_eq!(rel("13", "14"), Some(Relation::Offset(Dec::int(1))));
         assert_eq!(rel("eur", "EUR"), Some(Relation::LetterCase));
         assert_eq!(rel("a  b", "a b"), Some(Relation::Spacing));
-        assert_eq!(rel("Acme", "Acme Inc."), Some(Relation::Suffix(" Inc.".into())));
+        assert_eq!(
+            rel("Acme", "Acme Inc."),
+            Some(Relation::Suffix(" Inc.".into()))
+        );
         assert_eq!(rel("cat", "dog"), None);
         assert_eq!(rel("1", "x"), None);
     }
@@ -283,11 +294,21 @@ mod tests {
             key: "k0".into(),
             column: Some("v".into()),
         };
-        s.decide(at.clone(), Value::Num(Dec::int(1)), "reviewer").unwrap();
+        s.decide(at.clone(), Value::Num(Dec::int(1)), "reviewer")
+            .unwrap();
         assert_eq!(book.accept(0, Side::Right, &mut s), Ok(2));
         assert_eq!(s.active()[&at].0, Value::Num(Dec::int(1)));
-        assert_eq!(book.accept(0, Side::Right, &mut s), Err(PatternError::Nothing));
-        assert_eq!(book.accept(9, Side::Right, &mut s), Err(PatternError::Unknown));
-        assert!(matches!(book.events()[1], PatternEvent::Accepted { cells: 2, .. }));
+        assert_eq!(
+            book.accept(0, Side::Right, &mut s),
+            Err(PatternError::Nothing)
+        );
+        assert_eq!(
+            book.accept(9, Side::Right, &mut s),
+            Err(PatternError::Unknown)
+        );
+        assert!(matches!(
+            book.events()[1],
+            PatternEvent::Accepted { cells: 2, .. }
+        ));
     }
 }

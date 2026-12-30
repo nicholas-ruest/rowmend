@@ -242,7 +242,9 @@ pub(crate) fn view(w: &Workspace) -> View {
         .map(|(index, e)| JournalView {
             index,
             text: describe(e),
-            link: ledger.as_ref().map_or_else(String::new, |l| l.link_hex(index)),
+            link: ledger
+                .as_ref()
+                .map_or_else(String::new, |l| l.link_hex(index)),
         })
         .collect();
     let identical = original.rows.len() - navigator.len();
@@ -259,7 +261,9 @@ pub(crate) fn view(w: &Workspace) -> View {
         root: rm_notary::root(&w.entries()),
         report: w.report.clone(),
         patterns: w.pattern_views(),
-        signoff: ledger.as_ref().map_or_else(Default::default, |l| w.signoff_view(l)),
+        signoff: ledger
+            .as_ref()
+            .map_or_else(Default::default, |l| w.signoff_view(l)),
         activity: ledger.as_ref().map_or_else(Vec::new, |l| w.activity(l)),
     }
 }

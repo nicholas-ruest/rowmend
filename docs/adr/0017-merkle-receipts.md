@@ -1,21 +1,22 @@
-# ADR 0017: Issue per-decision receipts with the RuCelium notary tree
-
+# ADR 0017: Per-entry inclusion proofs with the RuCelium notary tree
 Status: accepted (2026-12-29)
 
 ## Context
-A row owner may need proof of one decision without the whole journal.
+A row owner may need proof of one decision without receiving the whole journal, which holds other customers' keys and values.
 
 ## Alternatives considered
-Sign the file; hash list; Merkle inclusion proofs.
+- Sign the whole journal file only: proof requires disclosing everything.
+- A flat list of hashes: proof size grows with the journal.
+- RuCelium's domain-separated Merkle tree with inclusion proofs.
 
 ## Decision
-Use rucelium-notary's domain-separated tree; export root and receipts.
+`rm-notary` builds one tree per export, emits the root and a proof per entry, and verifies every proof when a journal is checked against a signed receipt.
 
 ## Tradeoffs
-Unsigned: the root must travel by a trusted route.
+A root alone is unsigned; it must travel inside the signed receipt or another trusted channel.
 
 ## Consequences
-Single-entry verification.
+One entry plus its proof can be handed over and checked against the root. The root is also half of the state digest approvals bind to (ADR 0032).
 
 ## Validation
-rm-notary tamper test.
+`rm-notary` tamper and missing-entry tests; the receipt browser journey verifies an exported journal.

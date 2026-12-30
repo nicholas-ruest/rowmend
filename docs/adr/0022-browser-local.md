@@ -1,21 +1,22 @@
-# ADR 0022: Run entirely in the browser with Rust and WASM
-
+# ADR 0022: Everything runs in the browser from a static host
 Status: accepted (2026-12-29)
 
 ## Context
-Exports often contain customer data.
+Billing and CRM exports are sensitive. Asking a cutover team to upload them to a new service would end most evaluations before the first screen.
 
 ## Alternatives considered
-Hosted service; desktop app; static WASM.
+- Hosted service with accounts and storage: collaboration, and custody of customer data.
+- Desktop application: no custody, but installation approval.
+- Rust compiled to WebAssembly, served as static files.
 
 ## Decision
-No server; files never leave the tab; state in localStorage.
+No server component. Files are read in the tab, state is kept in localStorage, and the deploy is a static directory.
 
 ## Tradeoffs
-4.3 MB WASM download; 2 MB and 5000-row input limits; storage is unencrypted.
+Several megabytes of WebAssembly to download; inputs limited to 2 MB and 5000 rows; storage is not encrypted; two reviewers cannot share a live session, so sign-off travels as a saved workspace.
 
 ## Consequences
-Static hosting suffices.
+The privacy claim is inspectable: browser journeys fail on unexpected console errors or HTTP failures, and there is no endpoint to send data to.
 
 ## Validation
-E2E console and response monitoring.
+Production-build journeys in `web/e2e`.

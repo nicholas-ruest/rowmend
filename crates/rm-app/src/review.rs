@@ -76,9 +76,10 @@ impl Workspace {
                 format!("Opens when every check is settled ({open} conflicts to go)."),
             ),
             Standing::Open => ("open", "Ready to submit for a second person.".to_owned()),
-            Standing::Submitted { by, .. } => {
-                ("submitted", format!("Submitted by {by}. Waiting for approval."))
-            }
+            Standing::Submitted { by, .. } => (
+                "submitted",
+                format!("Submitted by {by}. Waiting for approval."),
+            ),
             Standing::Approved {
                 submitter,
                 approver,

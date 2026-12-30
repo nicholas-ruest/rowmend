@@ -1,21 +1,22 @@
 # ADR 0029: Vendor git-only upstream crates byte for byte
-
 Status: accepted (2026-12-29)
 
 ## Context
-ruflo-kernel is not published on crates.io and rucelium-notary is consumed with its core crate, so a git dependency blocks workspace packaging.
+`ruflo-kernel` is not on crates.io and `rucelium-notary` needs its sibling core crate. Git dependencies cannot be packaged, and packaging is one of the fixed gates.
 
 ## Alternatives considered
-Git dependencies without packaging; skip the packaging gate; vendor at a pinned revision.
+- Keep git dependencies and drop the packaging gate.
+- Copy the needed functions into first-party code, losing provenance.
+- Vendor the crates at a pinned revision and verify the copy.
 
 ## Decision
-`scripts/vendor.sh` copies Rust sources unchanged from the pinned revisions and rewrites only Cargo.toml. Validation regenerates and diffs `vendor/`. Upstream licences travel with the code.
+`scripts/vendor.sh` copies sources unchanged from the pinned revisions and rewrites only manifests; validation fetches those revisions again and diffs the tree. Upstream licences travel with the code.
 
 ## Tradeoffs
-Updates are manual. Under workspace feature unification one upstream session-canonicalisation test sees different JSON number handling, so upstream kernel tests run in isolation; the witness module uses only strings and integers.
+Updates are manual, and validation needs network access. Feature unification changes JSON number handling for one upstream test, so upstream kernel tests run in isolation.
 
 ## Consequences
-Vendored code is excluded from first-party crate and line counts.
+Vendored code is excluded from first-party crate and line counts, so it cannot inflate the inventory.
 
 ## Validation
-scripts/validate.sh vendor diff and packaging steps.
+Vendor diff and `cargo package --workspace` steps in `scripts/validate.sh`.

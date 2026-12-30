@@ -155,7 +155,8 @@ fn the_plan_preflights_cleanly_until_the_target_drifts() {
         .preflight(Format::Json, fresh.clone())
         .unwrap()
         .starts_with("Preflight clean"));
-    let moved = fresh.replace("\"status\":\"cancelled\"", "\"status\":\"paused\"")
+    let moved = fresh
+        .replace("\"status\":\"cancelled\"", "\"status\":\"paused\"")
         .replace("\"mrr\":560", "\"mrr\":1");
     let report = w.preflight(Format::Json, moved).unwrap();
     assert!(report.contains("drifted"), "{report}");

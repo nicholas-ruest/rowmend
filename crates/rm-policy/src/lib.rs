@@ -171,7 +171,13 @@ pub fn check(source: &str) -> Vec<Diagnostic> {
         .lint(Some(&globals))
         .into_iter()
         .take(50)
-        .map(|l| at(Some(&l.location), format!("{} ({})", l.problem, l.short_name), false))
+        .map(|l| {
+            at(
+                Some(&l.location),
+                format!("{} ({})", l.problem, l.short_name),
+                false,
+            )
+        })
         .collect();
     if !source.lines().any(|l| l.starts_with("def resolve(")) {
         found.push(at(None, "define resolve(key, column, sides)".into(), true));

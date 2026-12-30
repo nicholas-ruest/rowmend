@@ -1,21 +1,22 @@
-# ADR 0006: Use an optional ancestor snapshot
-
+# ADR 0006: Use the pre-split snapshot when one exists
 Status: accepted (2026-12-29)
 
 ## Context
-Without history, a one-sided edit looks like a conflict.
+During a migration window both systems are often written to. With only two exports, a legitimate one-sided edit is indistinguishable from a conflict, inflating the review queue with cells nobody disputes.
 
 ## Alternatives considered
-Two-way diff only; require a snapshot; optional snapshot.
+- Two-way comparison only: needs nothing extra and asks about every difference.
+- Require a snapshot: rules out the many cutovers where none was taken.
+- Optional snapshot as a common ancestor.
 
 ## Decision
-A side equal to the snapshot yields to the other side; no snapshot means both stay candidates.
+If one side equals the snapshot under the declared equivalence, take the other side. Otherwise, or without a snapshot, every distinct value remains a candidate, the snapshot included.
 
 ## Tradeoffs
-An intentional revert to the snapshot value is treated as unchanged.
+A deliberate revert to the old value looks like "unchanged" and loses to the other side's edit. Users who cannot accept that can omit the snapshot.
 
 ## Consequences
-Far fewer false conflicts when a snapshot exists.
+Automatically merged fields are listed per record under "Merged without you", so the reviewer can see what was decided for them.
 
 ## Validation
-rm-merge one_sided_change test.
+`rm-merge` one-sided-change tests; the sample exercises both branches and the acceptance tests compare against the unreviewed state.

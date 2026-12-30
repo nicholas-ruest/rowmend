@@ -1,21 +1,22 @@
-# ADR 0012: Read Amazon Ion through ion-rs
-
+# ADR 0012: Read and write Amazon Ion through ion-rs
 Status: accepted (2026-12-29)
 
 ## Context
-Some pipelines export typed Ion where decimals and timestamps matter.
+Some data pipelines export Ion because it carries decimals and binary form without JSON's float ambiguity. Re-implementing its binary encoding would be a large source of silent misreads.
 
 ## Alternatives considered
-Hand parser; convert to JSON first; ion-rs.
+- Ask users to convert to JSON first: loses decimal typing, the reason they chose Ion.
+- Hand-written reader: large, security-sensitive and unmaintained.
+- Amazon's `ion-rs`, wrapped by an adapter.
 
 ## Decision
-ion-rs reads text and binary Ion behind an anti-corruption layer that refuses nesting.
+`rm-ingest-ion` accepts text or binary streams of flat structs, refuses nesting, repeated fields and inexact numbers; `rm-export` writes Ion text and reads it back to check it parses with the same row count.
 
 ## Tradeoffs
-Adds WASM size.
+Adds WASM size. The export verification confirms structure, not every value. Timestamps and symbols are read as text.
 
 ## Consequences
-Typed decimals arrive without float conversion; Ion output is verified by reading it back.
+Without this integration there is no Ion input or output; CSV and JSON remain.
 
 ## Validation
-rm-ingest-ion and rm-export tests.
+`rm-ingest-ion` typed-value and malformed-stream tests; `rm-export` tests; acceptance tests export every format.

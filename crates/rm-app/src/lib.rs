@@ -13,14 +13,14 @@ pub use view::{
 };
 
 use rm_checks::Check;
-use rm_pattern::PatternBook;
-use rm_signoff::{Signoff, SignoffEvent, Standing};
-use rm_witness::{Kind, Ledger};
 use rm_identity::Indexed;
 use rm_merge::merge;
+use rm_pattern::PatternBook;
 use rm_resolution::{Address, Event, Session};
 use rm_schema::Mapping;
+use rm_signoff::{Signoff, SignoffEvent, Standing};
 use rm_value::Table;
+use rm_witness::{Kind, Ledger};
 use serde::{Deserialize, Serialize};
 
 /// Export encoding.
@@ -149,7 +149,12 @@ impl Workspace {
             "{} records, {} conflicting cells, {} dropped because one side deleted them unchanged",
             found.records, found.conflicts, found.dropped
         ));
-        report.extend(rm_profile::warnings(&left, &right));
+        report.extend(
+            rm_profile::Profile::of(&left, &right, base.as_ref())
+                .events()
+                .iter()
+                .map(ToString::to_string),
+        );
         let binding = rm_workspace::fingerprint(&inputs).map_err(refuse)?;
         let patterns = PatternBook::detect(&merged);
         let checks = rm_checks::parse(&inputs.checks, &merged.columns).map_err(refuse)?;

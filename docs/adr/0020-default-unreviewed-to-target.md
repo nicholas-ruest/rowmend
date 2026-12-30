@@ -1,21 +1,22 @@
-# ADR 0020: Fill irrelevant conflicts from the new platform
-
+# ADR 0020: Irrelevant conflicts default to the new platform, visibly
 Status: accepted (2026-12-29)
 
 ## Context
-Irrelevant cells still need a value in the output.
+Cells no check depends on still need a value in the output, and asking about them would undo the point of ADR 0002.
 
 ## Alternatives considered
-Leave blank; ask anyway; default with disclosure.
+- Emit blanks: corrupts the target.
+- Ask anyway.
+- Default to the new platform and disclose each default.
 
 ## Decision
-Use the new-platform value and list every defaulted cell in each reverse patch.
+Materialization prefers the new-platform value and records every defaulted cell with its value in each reverse patch.
 
 ## Tradeoffs
-A defaulted value may be wrong for reasons no check measures.
+A default can be wrong for a reason no check measures. The remedy is to add a check or decide the cell; systematic ones are surfaced as patterns (ADR 0030).
 
 ## Consequences
-Visible, reversible default. Users should add a check for anything that matters.
+The change plan against the new platform stays minimal, since defaults produce no steps.
 
 ## Validation
-rm-patch Defaulted list.
+`rm-patch` defaulted-list tests; acceptance tests compare exports after full review.

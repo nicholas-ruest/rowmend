@@ -1,31 +1,22 @@
 # ADR 0027: System context, data provenance, privacy and acceptance
-
 Status: accepted (2026-12-29)
 
 ## Context
-A cutover owner brings observed data (their exports), declared data (mapping, checks, rules), derived data (merge, necessity) and, in the sample, synthetic data. Each must stay distinguishable.
+A cutover owner brings observed data (exports), declared intent (mapping, checks, rules, pattern choices, sign-off names), and receives derived data (merge, necessity, patterns, plan). Each must stay distinguishable, and the sample must not be mistaken for anyone's records.
 
 ## Alternatives considered
-A server application; a desktop tool; a single browser-local application with Rust owning every rule.
+- A server application.
+- A desktop tool.
+- A browser-local application in which Rust owns every rule.
 
 ## Decision
-Inputs enter through the ingestion adapters; all derivations are recomputed from saved inputs plus the decision journal; the sample is labelled synthetic in the footer; nothing is predicted or inferred by a model.
-
-Interfaces: `rm_app::Workspace` (commands and view), the generated `contract.ts`, and the `rm-wasm` adapter.
-
-Invariants: refused commands change nothing; open cells hold only exported values; merged export requires settled checks.
-
-Privacy and security: no network calls after page load; inputs bounded; text rendered with textContent only.
-
-Acceptance: the primary journey, the adversarial journey and the restart journey in `web/e2e`.
-
-Non-claims: not a database migration runner, not entity resolution, not proof of who signed a receipt, no human-time savings measured.
+Inputs enter only through the ingestion adapters; derivations are recomputed from inputs plus the journal; the sample is labelled synthetic; no model predicts or infers any value. Interfaces are `rm_app::Workspace`, the generated `contract.ts` and the `rm-wasm` adapter.
 
 ## Tradeoffs
-Everything runs on the user's device, so there is no shared team state.
+Everything on one device means no shared team state and no identity system.
 
 ## Consequences
-One place states what the system may claim.
+Stated invariants: refused commands change nothing; open cells hold only exported values; merged outputs require settled checks; approvals bind to one state digest. Non-claims: not a migration runner, not entity resolution, not authentication, no measured human time saved.
 
 ## Validation
-web/e2e journeys; rm-app tests.
+Primary, adversarial and restart journeys in `web/e2e`; `rm-app` acceptance tests.

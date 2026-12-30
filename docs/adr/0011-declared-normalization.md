@@ -1,21 +1,22 @@
-# ADR 0011: Normalize only what the user declares
-
+# ADR 0011: Equivalences are declared per column
 Status: accepted (2026-12-29)
 
 ## Context
-Casing differences are sometimes meaningful.
+Whether `AP@x` and `ap@x` are the same address is a business fact. So is whether trailing spaces matter. A tool that decides this on its own hides differences.
 
 ## Alternatives considered
-Always casefold; never; per-column declaration.
+- Always case-fold and trim: fewer conflicts, some real ones erased.
+- Never normalize: noise on every email column.
+- `casefold` and `trim` statements per column in the mapping.
 
 ## Decision
-casefold and trim apply to comparison only and keep the legacy value.
+`rm-schema` applies declared equivalences to comparison only; the legacy spelling is what gets kept when two values compare equal. Renames are applied first and may never make two columns collide.
 
 ## Tradeoffs
-Users write one more line.
+Users write extra lines, and the line format cannot express richer rules such as phone number formats.
 
 ## Consequences
-No hidden equivalences.
+The mapping is part of the inputs bound into the ledger and approval digest (ADR 0016, 0032), so changing an equivalence after review is detectable.
 
 ## Validation
-rm-schema tests.
+`rm-schema` rename and collision tests; the sample declares one case-fold.

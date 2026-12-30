@@ -33,7 +33,7 @@ impl Workspace {
         }) = self.plan().map(|p| p.drafted())
         {
             out.push(format!(
-                "Change plan for the new platform: {inserts} inserts, {updates} updates, {deletes} deletes"
+                "Change plan for the new platform so far: {inserts} inserts, {updates} updates, {deletes} deletes"
             ));
         }
         let sealed: usize = ledger

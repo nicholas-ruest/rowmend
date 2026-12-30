@@ -296,7 +296,11 @@ impl Plan {
             out += &match step {
                 Step::Insert { cells, .. } => format!(
                     "INSERT INTO {table} ({}) VALUES ({});\n",
-                    self.columns.iter().map(|c| ident(c)).collect::<Vec<_>>().join(", "),
+                    self.columns
+                        .iter()
+                        .map(|c| ident(c))
+                        .collect::<Vec<_>>()
+                        .join(", "),
                     cells.iter().map(lit).collect::<Vec<_>>().join(", ")
                 ),
                 Step::Update {
