@@ -1,6 +1,6 @@
 [package]
-name = "rm-viz"
-description = "Layout model for the settlement field"
+name = "rm-review"
+description = "Review queue and conflict navigator"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,10 +8,8 @@ repository.workspace = true
 
 [dependencies]
 ts-rs.workspace = true
-rm-value.workspace = true
-rm-merge.workspace = true
 rm-necessity.workspace = true
-rm-checks.workspace = true
+rm-merge.workspace = true
 serde.workspace = true
 
 [dev-dependencies]

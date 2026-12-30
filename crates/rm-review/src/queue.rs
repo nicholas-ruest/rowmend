@@ -1,5 +1,4 @@
 //! Review order: cells that unblock the most checks first, then by record.
-#![forbid(unsafe_code)]
 
 use rm_merge::Merged;
 use rm_necessity::{CellRef, Necessity, PRESENCE};

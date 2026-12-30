@@ -2,7 +2,7 @@
 #![forbid(unsafe_code)]
 
 use rm_app::{CheckView, Choice, FieldView, JournalView, RecordView, View};
-use rm_viz::{NavItem, Stitch};
+use rm_review::{NavItem, Stitch};
 use ts_rs::TS;
 
 /// TypeScript source for every view type.

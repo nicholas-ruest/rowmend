@@ -42,12 +42,12 @@ pub const RIGHT_JSON: &str = r#"[
 {"account":"AC-1003","company":"Moss & Vale Studio","plan":"Team","status":"active","mrr":240,"seats":6,"region":"East","billing_email":"hello@mossvale.example"},
 {"account":"AC-1004","company":"Cinder Peak Clinics","plan":"Enterprise","status":"active","mrr":3100,"seats":92,"region":"North","billing_email":"payables@cinderpeak.example"},
 {"account":"AC-1005","company":"Harbor Tern Coffee Co.","plan":"Team","status":"active","mrr":360,"seats":9,"region":"West","billing_email":"Accounts@harbortern.example"},
-{"account":"AC-1006","company":"Ninefold Robotics","plan":"Team","status":"cancelled","mrr":610,"seats":18,"region":"North","billing_email":"ap@ninefold.example"},
+{"account":"AC-1006","company":"Ninefold Robotics","plan":"Team","status":"cancelled","mrr":610,"seats":16,"region":"North","billing_email":"ap@ninefold.example"},
 {"account":"AC-1007","company":"Juniper Row Schools","plan":"Enterprise","status":"active","mrr":2050,"seats":140,"region":"East","billing_email":"office@juniperrow.example"},
 {"account":"AC-1008","company":"Pale Ember Games","plan":"Starter","status":"trial","mrr":0,"seats":6,"region":"West","billing_email":"money@paleember.example"},
 {"account":"AC-1009","company":"Stoat & Finch Legal LLP","plan":"Team","status":"active","mrr":440,"seats":11,"region":"East","billing_email":"ledger@stoatfinch.example"},
 {"account":"AC-1010","company":"Orchard Signal","plan":"Starter","status":"active","mrr":60,"seats":2,"region":"North","billing_email":"ops@orchardsignal.example"},
-{"account":"AC-1011","company":"Blue Hollow Energy","plan":"Enterprise","status":"active","mrr":4350,"seats":112,"region":"West","billing_email":"invoices@bluehollow.example"},
+{"account":"AC-1011","company":"Blue Hollow Energy","plan":"Enterprise","status":"active","mrr":4350,"seats":111,"region":"West","billing_email":"invoices@bluehollow.example"},
 {"account":"AC-1012","company":"Teasel Foods","plan":"Team","status":"active","mrr":180,"seats":6,"region":"East","billing_email":"finance@teasel.example"}
 ]"#;
 

@@ -1,0 +1,11 @@
+[package]
+name = "rm-profile"
+description = "Column profiles, warnings and key candidates"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rm-value.workspace = true
+serde.workspace = true

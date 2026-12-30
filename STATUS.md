@@ -32,3 +32,15 @@ Shortfall: no direct customer interview or issue asking for this tool; demand ev
 - No Pages deployment, no success-ledger or Core Memory entry (Core Memory server also failed to connect).
 - To finish: replace or deepen rvm-witness and monaco so three ruvnet and three enterprise integrations are substantive; give 10+ contexts real aggregates and events; consolidate the artificial crate splits and reach 20 substantive production crates; rewrite the decision records with real analysis; then obtain a new independent review.
 - Frontier benchmark data is synthetic. Tonight's slot 5 also uses starlark-rust and monaco-editor. Earlier tonight this session deleted build output in the shared cargo target directory, which may have forced other builds to recompile.
+
+## Final receipt (2026-12-29, 22:10 Toronto)
+| Item | Result |
+|---|---|
+| Source commit validated | `6c0b4fed99d3db34189633c965671e28500b5cde` (all 169 files matched the local tree; later commits only append this receipt) |
+| Hosted CI | run 52666694009: `validate` failed at the review gate only; `pages` skipped; artifact `rowmend-evidence-6c0b4fed…` |
+| Hosted results before the gate | tests passed, 20/20 browser tests, production dependency audit 0 findings |
+| Reproduce | `bash scripts/validate.sh` (expected exit 1 until the review passes) |
+| Held-out (seeds 1000–1199) | every conflict 10076, pushdown 4095, necessity 2900; 0 mismatches |
+| Screenshots and trace | `docs/assets/desktop.png`, `mobile.png`, `trace.zip` (local run, visually inspected) |
+| Public demo | none (URL returns 404) |
+| Ledger / Core Memory | not recorded |

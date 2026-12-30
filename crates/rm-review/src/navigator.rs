@@ -1,6 +1,5 @@
 //! Layout model for the conflict navigator and the "seam": one stitch per conflict,
 //! grouped by record, so the whole remaining job is visible at a glance.
-#![forbid(unsafe_code)]
 
 use rm_merge::{Cell, Merged};
 use rm_necessity::{CellRef, Necessity, PRESENCE};

@@ -79,7 +79,7 @@ pub struct JournalView {
 #[derive(Clone, Debug, Serialize, ts_rs::TS)]
 pub struct View {
     /// Differing records, needed first.
-    pub navigator: Vec<rm_viz::NavItem>,
+    pub navigator: Vec<rm_review::NavItem>,
     /// Details keyed like the navigator.
     pub records: Vec<RecordView>,
     /// Checks.

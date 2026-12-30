@@ -1,15 +1,14 @@
 [package]
-name = "rm-triage"
-description = "Review ordering for necessary cells"
+name = "rm-pattern"
+description = "Systematic differences between exports"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
 [dependencies]
-rm-necessity.workspace = true
-rm-merge.workspace = true
-serde.workspace = true
-
-[dev-dependencies]
 rm-value.workspace = true
+rm-merge.workspace = true
+rm-resolution.workspace = true
+serde.workspace = true
+thiserror.workspace = true

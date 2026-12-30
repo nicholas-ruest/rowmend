@@ -96,7 +96,7 @@ pub(crate) fn view(w: &Workspace) -> View {
             Some(CellRef { row, column })
         })
         .collect();
-    let navigator = rm_viz::navigator(original, &need, &decided);
+    let navigator = rm_review::navigator(original, &need, &decided);
     let title_col = original
         .columns
         .iter()
@@ -228,7 +228,7 @@ pub(crate) fn view(w: &Workspace) -> View {
         })
         .collect();
 
-    let next = rm_triage::queue(&current, &need).first().map(|c| {
+    let next = rm_review::queue(&current, &need).first().map(|c| {
         let column = (c.column != PRESENCE).then(|| current.columns[c.column].clone());
         (current.rows[c.row].key.clone(), column)
     });

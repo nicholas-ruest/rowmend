@@ -1,0 +1,13 @@
+[package]
+name = "rm-cutover"
+description = "Target change plan, preflight and rollback"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rm-value.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

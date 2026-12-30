@@ -39,11 +39,14 @@ rm-notary = { path = "crates/rm-notary", version = "0.1.0" }
 rm-patch = { path = "crates/rm-patch", version = "0.1.0" }
 rm-export = { path = "crates/rm-export", version = "0.1.0" }
 rm-workspace = { path = "crates/rm-workspace", version = "0.1.0" }
-rm-triage = { path = "crates/rm-triage", version = "0.1.0" }
-rm-viz = { path = "crates/rm-viz", version = "0.1.0" }
 rm-sample = { path = "crates/rm-sample", version = "0.1.0" }
 rm-app = { path = "crates/rm-app", version = "0.1.0" }
 rm-contract = { path = "crates/rm-contract", version = "0.1.0" }
+rm-review = { path = "crates/rm-review", version = "0.1.0" }
+rm-pattern = { path = "crates/rm-pattern", version = "0.1.0" }
+rm-signoff = { path = "crates/rm-signoff", version = "0.1.0" }
+rm-cutover = { path = "crates/rm-cutover", version = "0.1.0" }
+rm-profile = { path = "crates/rm-profile", version = "0.1.0" }
 rm-attest = { path = "crates/rm-attest", version = "0.1.0" }
 
 [profile.release]
