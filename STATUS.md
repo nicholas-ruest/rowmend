@@ -24,3 +24,11 @@ Shortfall: no direct customer interview or issue asking for this tool; demand ev
 - Production dependency audit found DOMPurify advisories via Monaco 0.58.0; overridden to 3.5.2; audit now clean.
 - `bash scripts/validate.sh`: every step passes, including held-out benchmark, packaging, RustSec (allowed maintenance warnings only) and 14 browser tests. It exits 1 on the independent review gate, which is still pending.
 - The disk filled up once (shared by the five builds); only this slot's scratch copies were removed.
+
+## Outcome: INCOMPLETE, not deployed (2026-12-29)
+- Independent review verdict: crates, contexts, ADRs and integrations all FAIL (verbatim in docs/review.md).
+- Its six correctness findings are fixed and tested (not re-reviewed).
+- `bash scripts/validate.sh` passes every engineering step (held-out 2900 vs 4095 vs 10076, 20 browser tests, audits, packaging) and exits 1 only on the review gate.
+- No Pages deployment, no success-ledger or Core Memory entry (Core Memory server also failed to connect).
+- To finish: replace or deepen rvm-witness and monaco so three ruvnet and three enterprise integrations are substantive; give 10+ contexts real aggregates and events; consolidate the artificial crate splits and reach 20 substantive production crates; rewrite the decision records with real analysis; then obtain a new independent review.
+- Frontier benchmark data is synthetic. Tonight's slot 5 also uses starlark-rust and monaco-editor. Earlier tonight this session deleted build output in the shared cargo target directory, which may have forced other builds to recompile.

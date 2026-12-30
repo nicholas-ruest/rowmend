@@ -1,5 +1,7 @@
 # 🧵 Rowmend
 
+> **Status: not released.** An independent review failed this build on the acceptance bar ([report](docs/review.md)), so the deployment gate is closed and there is no public demo. It runs locally.
+
 **Two exports disagree after a migration. Rowmend shows which disagreements can change your cutover numbers, lets you settle those field by field, and lets you undo any of it.**
 
 It is for the person who owns a system cutover: billing, CRM or account data exported from the old platform and the new one. The recurring problem is that every differing cell gets reviewed by hand, although many cannot change any acceptance check, and spreadsheet edits cannot be reversed or shown to anyone afterwards. Everything runs in your browser; no file leaves your machine.
@@ -13,13 +15,13 @@ It is for the person who owns a system cutover: billing, CRM or account data exp
 |---|---|---|---|---|---|---|
 | [facebook/starlark-rust](https://github.com/facebook/starlark-rust) | Meta | Apache-2.0 | 0.14.3 @ `e6bcc4effd90` | runs your resolution rules; `crates/rm-policy` | proposals applied / runaway or wrong-typed rules refused | no rule-based resolution |
 | [amazon-ion/ion-rust](https://github.com/amazon-ion/ion-rust) | Amazon | Apache-2.0 | 1.4.0 @ `e3f830e48db4` | typed Ion input and export; `crates/rm-ingest-ion`, `crates/rm-export` | typed values round-trip / malformed stream refused | no Ion exports, decimals lose their type |
-| [microsoft/monaco-editor](https://github.com/microsoft/monaco-editor) | Microsoft | MIT | 0.58.0, tag `a310cd1f26fa` | rule editor; `web/src/monaco.ts` | edited rules apply / error shown, data unchanged | no in-app rule editing |
+| [microsoft/monaco-editor](https://github.com/microsoft/monaco-editor) | Microsoft | MIT | 0.58.0, tag `a310cd1f26fa` | rule editor with the failing line marked; `web/src/monaco.ts` | edited rules apply / error marked, data unchanged | no in-app rule editing |
 
 ### ruvnet
 | Project | Maintainer | License | Release and revision | Role and source location | Tested success / rejection | Without it |
 |---|---|---|---|---|---|---|
 | [ruvnet/rvm](https://github.com/ruvnet/rvm) (`rvm-witness`) | ruvnet | MIT OR Apache-2.0 | 0.1.1 @ `76eeb132e8ef` | sequences the decision journal chain; `crates/rm-witness` | untouched workspace restores / edited journal refused | restore cannot verify history (**indispensable**) |
-| [ruvnet/RuCelium](https://github.com/ruvnet/RuCelium) (`rucelium-notary`) | ruvnet | MIT | 0.1.0 @ `da9794bfb9f2` | Merkle receipt per decision; `crates/rm-notary` | entry proves inclusion / altered entry fails | no per-decision inclusion proof |
+| [ruvnet/RuCelium](https://github.com/ruvnet/RuCelium) (`rucelium-notary`) | ruvnet | MIT | 0.1.0 @ `da9794bfb9f2` | Merkle inclusion proof per decision, checked when a journal is verified against a receipt; `crates/rm-notary` | entries prove inclusion / altered or missing entry fails | no per-decision inclusion proof |
 | [ruvnet/metaharness](https://github.com/ruvnet/metaharness) (`ruflo-kernel`) | ruvnet | MIT | 0.1.0 @ `206c837c1470` | Ed25519 signed cutover receipt; `crates/rm-attest` | genuine file verifies / altered file or receipt refused | no signed receipt |
 
 Monaco 0.58.0 ships a DOMPurify release with published advisories, so `web/package.json` overrides it to 3.5.2; the production dependency audit then reports no findings.
@@ -72,7 +74,7 @@ The necessity filter adapts [Farsight (arXiv 2612.38503 v1, 23 December 2026)](h
 Zero answer mismatches. This measures decision counts on synthetic data, not human time.
 
 ## Language inventory
-Non-blank lines, `bash scripts/inventory.sh`: Rust 4954 (1766 test), hand-written TypeScript presentation 831, generated TypeScript 161, TypeScript tests 208, hand-written runtime JavaScript 0, CSS 148. All merge, check, rule, journal and receipt logic is Rust.
+Non-blank lines, `bash scripts/inventory.sh`: Rust 5087 (1788 test), hand-written TypeScript presentation 887, generated TypeScript 161, TypeScript tests 242, hand-written runtime JavaScript 0, CSS 148. All merge, check, rule, journal and receipt logic is Rust.
 
 ## Privacy and security
 No server, telemetry or network calls after load. Exports stay in memory; saving writes to this browser's storage, including a signing key. Inputs are size-bounded and rendered as text. Rules have no file, network or clock access and have execution limits.

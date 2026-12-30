@@ -69,6 +69,20 @@ I did not run the web end-to-end tests. My temporary `work/review3/` directory i
 
 ---
 
+## Changes made after the review (by the author, not re-reviewed)
+The verdict lines below are unchanged.
+1. Value fidelity: CSV numbers are inferred only when they render back identically; JSON and Ion strings stay strings.
+2. Runaway rules: rules run in a Web Worker stopped after 4 seconds; browser test added.
+3. Duplicate JSON keys are refused.
+4. Quadratic work: one Merkle tree per journal export; indexed source lookups in the screen and reverse patches.
+5. Storage: a failed write is shown; an unrestorable saved workspace is preserved and downloadable.
+6. Reversibility claims narrowed to the mapped source tables; the unreachable completion cap is stated.
+
+Also: inclusion proofs are now verified in the product, and rule errors are marked in the editor.
+Not addressed: the crate, bounded-context and decision-record findings, and the thin rvm-witness integration.
+
+---
+
 VERDICT CRATES: FAIL
 VERDICT CONTEXTS: FAIL
 VERDICT ADRS: FAIL
