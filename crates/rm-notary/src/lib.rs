@@ -65,6 +65,52 @@ pub fn receipt(entries: &[Vec<u8>], index: usize) -> Result<Receipt, SealError> 
     })
 }
 
+/// A receipt for every entry, from one tree.
+pub fn receipts(entries: &[Vec<u8>]) -> Result<Vec<Receipt>, SealError> {
+    let t = tree(entries);
+    let root = hex(&t.root());
+    entries
+        .iter()
+        .enumerate()
+        .map(|(i, e)| {
+            Ok(Receipt {
+                entry: String::from_utf8(e.clone()).map_err(|_| SealError::Format)?,
+                root: root.clone(),
+                proof: t.prove(i).ok_or(SealError::Index)?,
+            })
+        })
+        .collect()
+}
+
+#[derive(Deserialize)]
+struct Journal {
+    root: String,
+    receipts: Vec<Receipt>,
+}
+
+/// Verifies every inclusion proof in an exported journal and that the entries,
+/// in order, are exactly the ones under its root. Returns the entry count.
+pub fn verify_journal(json: &str) -> Result<usize, SealError> {
+    let j: Journal = serde_json::from_str(json).map_err(|_| SealError::Format)?;
+    let expected = unhex(&j.root).ok_or(SealError::Format)?;
+    for r in &j.receipts {
+        if r.root != j.root
+            || !verify_inclusion(&leaf_hash(r.entry.as_bytes()), &r.proof, &expected)
+        {
+            return Err(SealError::NotIncluded);
+        }
+    }
+    let entries: Vec<Vec<u8>> = j
+        .receipts
+        .iter()
+        .map(|r| r.entry.clone().into_bytes())
+        .collect();
+    if root(&entries) != j.root {
+        return Err(SealError::NotIncluded);
+    }
+    Ok(entries.len())
+}
+
 /// Checks a receipt against the root the recipient was given out of band.
 pub fn verify(receipt_json: &str, expected_root: &str) -> Result<String, SealError> {
     let r: Receipt = serde_json::from_str(receipt_json).map_err(|_| SealError::Format)?;
@@ -92,5 +138,14 @@ mod tests {
         );
         assert_eq!(verify(&json, &root(&e[..4])), Err(SealError::NotIncluded));
         assert_eq!(receipt(&e, 9).unwrap_err(), SealError::Index);
+        let doc = serde_json::json!({ "root": root(&e), "receipts": receipts(&e).unwrap() });
+        assert_eq!(verify_journal(&doc.to_string()), Ok(5));
+        for bad in [
+            doc.to_string().replace("d3", "d9"),
+            serde_json::json!({ "root": root(&e), "receipts": receipts(&e).unwrap()[..4] })
+                .to_string(),
+        ] {
+            assert_eq!(verify_journal(&bad), Err(SealError::NotIncluded));
+        }
     }
 }

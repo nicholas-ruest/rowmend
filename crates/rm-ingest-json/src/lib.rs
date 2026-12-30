@@ -2,7 +2,41 @@
 #![forbid(unsafe_code)]
 
 use rm_value::{Dec, Table, TableError, Value, MAX_BYTES};
+use serde::de::{Deserialize, Deserializer, Error, MapAccess, Visitor};
 use serde_json::Value as Json;
+use std::collections::BTreeMap;
+
+/// An object that refuses a repeated key instead of keeping the last one.
+struct Flat {
+    keys: Vec<String>,
+    values: BTreeMap<String, Json>,
+}
+
+impl<'de> Deserialize<'de> for Flat {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Flat, D::Error> {
+        struct V;
+        impl<'de> Visitor<'de> for V {
+            type Value = Flat;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("an object")
+            }
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Flat, A::Error> {
+                let mut flat = Flat {
+                    keys: Vec::new(),
+                    values: BTreeMap::new(),
+                };
+                while let Some((k, v)) = map.next_entry::<String, Json>()? {
+                    if flat.values.insert(k.clone(), v).is_some() {
+                        return Err(A::Error::custom(format!("repeated key {k:?}")));
+                    }
+                    flat.keys.push(k);
+                }
+                Ok(flat)
+            }
+        }
+        d.deserialize_map(V)
+    }
+}
 
 /// Why a JSON export was refused.
 #[derive(Debug, thiserror::Error)]
@@ -26,7 +60,7 @@ fn scalar(v: &Json, at: &str) -> Result<Value, JsonError> {
         Json::Null => Value::Null,
         Json::Bool(b) => Value::Bool(*b),
         Json::String(s) if s.is_empty() => Value::Null,
-        Json::String(s) => Value::infer(s),
+        Json::String(s) => Value::Text(s.clone()),
         Json::Number(n) => Value::Num(Dec::parse(&n.to_string()).ok_or_else(|| {
             JsonError::Shape(format!("number {n} in {at} is not exact to 4 places"))
         })?),
@@ -39,16 +73,16 @@ pub fn read(text: &str) -> Result<Table, JsonError> {
     if text.len() > MAX_BYTES {
         return Err(JsonError::TooLarge);
     }
-    let doc: Json = serde_json::from_str(text).map_err(|e| JsonError::Syntax(e.to_string()))?;
-    let items = doc
-        .as_array()
-        .ok_or_else(|| JsonError::Shape("top level is not an array".into()))?;
+    let items: Vec<Flat> = serde_json::from_str(text).map_err(|e| {
+        if e.is_data() {
+            JsonError::Shape(e.to_string())
+        } else {
+            JsonError::Syntax(e.to_string())
+        }
+    })?;
     let mut columns: Vec<String> = Vec::new();
-    for item in items {
-        let obj = item
-            .as_object()
-            .ok_or_else(|| JsonError::Shape("element is not an object".into()))?;
-        for k in obj.keys() {
+    for item in &items {
+        for k in &item.keys {
             if !columns.contains(k) {
                 columns.push(k.clone());
                 if columns.len() > rm_value::MAX_COLS {
@@ -58,10 +92,10 @@ pub fn read(text: &str) -> Result<Table, JsonError> {
         }
     }
     let mut rows = Vec::with_capacity(items.len().min(rm_value::MAX_ROWS));
-    for item in items {
+    for item in &items {
         let row = columns
             .iter()
-            .map(|c| item.get(c).map_or(Ok(Value::Null), |v| scalar(v, c)))
+            .map(|c| item.values.get(c).map_or(Ok(Value::Null), |v| scalar(v, c)))
             .collect::<Result<Vec<_>, _>>()?;
         rows.push(row);
     }
@@ -78,7 +112,17 @@ mod tests {
         assert_eq!(t.rows[0][2], Value::Null);
     }
     #[test]
+    fn strings_stay_strings() {
+        let t = read(r#"[{"a":"1.50","b":"true"}]"#).unwrap();
+        assert_eq!(t.rows[0][0], Value::Text("1.50".into()));
+        assert_eq!(t.rows[0][1], Value::Text("true".into()));
+    }
+    #[test]
     fn nested_and_inexact_values_are_refused() {
+        assert!(matches!(
+            read(r#"[{"id":1,"d":5,"d":7}]"#),
+            Err(JsonError::Shape(_))
+        ));
         assert!(matches!(read(r#"[{"a":{}}]"#), Err(JsonError::Shape(_))));
         assert!(matches!(
             read(r#"[{"a":0.123456}]"#),

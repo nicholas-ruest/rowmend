@@ -28,7 +28,7 @@ flowchart LR
 | BC7 | Policy (rm-policy) | rule evaluation | proposes only held values, bounded execution | `Proposal` | starlark-rust | hostile rules |
 | BC8 | Resolution (rm-resolution) | `Session` aggregate | append-only; one active decision per cell | `Decided`, `Reverted` | replay port | decide_revert_replay |
 | BC9 | Provenance (rm-witness, rm-notary, rm-attest) | journal chain, root, signed manifest | entry matches record, proof and signature | witness links, inclusion receipts, signed receipt | rvm-witness, rucelium-notary, ruflo-kernel | tamper tests |
-| BC10 | Restoration (rm-patch, rm-export) | `Output` | inverse patch reproduces source | files, reverse steps | ion-rs writer check | inverse test |
+| BC10 | Restoration (rm-patch, rm-export) | `Output` | inverse patch reproduces the mapped source table | files, reverse steps | ion-rs writer check | inverse test |
 | BC11 | Persistence (rm-workspace) | versioned envelope | digest and version verified before use | snapshot | replay through BC8 | round_trip_and_refusals |
 | BC12 | Review triage and layout (rm-triage, rm-viz) | review queue | presence first; every conflict has one mark | queue, navigator | none needed | ordering tests |
 

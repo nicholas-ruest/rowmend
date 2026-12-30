@@ -80,6 +80,8 @@ No server, telemetry or network calls after load. Exports stay in memory; saving
 ## Limits and non-claims
 - The signing key is trust-on-first-use: compare the public key with the sender.
 - Rows are matched by an exact key; no fuzzy matching.
+- Reverse patches restore each export as mapped. Ignored columns, original headers and row order are not in them; keep the original files.
+- Rules are stopped after 4 seconds.
 - Completion enumeration is capped per record; past the cap a cell is treated as needed.
 - Not a migration runner, not a database tool, no shared team state.
 - No "first of its kind" claim; see the [searches and prior art](docs/discovery.md).

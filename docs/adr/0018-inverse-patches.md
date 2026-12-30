@@ -9,7 +9,7 @@ Cutovers get rolled back.
 Keep originals only; diff report; executable inverse patch.
 
 ## Decision
-Each reverse patch is applied in memory and must reproduce the source or export fails.
+Each reverse patch is applied in memory and must reproduce the mapped source table or export fails. The mapped table is what was compared: ignored columns, original column names, row order and number spelling in typed sources are not recovered, so keep the original files.
 
 ## Tradeoffs
 Patch is in Rowmend's JSON form, not a database script.

@@ -74,13 +74,17 @@ pub enum Value {
 }
 
 impl Value {
-    /// Infers a type from export text without losing information.
+    /// Infers a type from untyped (CSV) text. A number is inferred only when it
+    /// renders back to the identical text, so `1.10`, `-0` and `007` stay text.
     pub fn infer(s: &str) -> Value {
         match s {
             "" => Value::Null,
             "true" => Value::Bool(true),
             "false" => Value::Bool(false),
-            _ => Dec::parse(s).map_or_else(|| Value::Text(s.to_owned()), Value::Num),
+            _ => match Dec::parse(s) {
+                Some(d) if d.to_string() == s => Value::Num(d),
+                _ => Value::Text(s.to_owned()),
+            },
         }
     }
 
@@ -163,7 +167,10 @@ mod tests {
     fn decimals_are_exact_or_text() {
         assert_eq!(Dec::parse("12.50").unwrap().to_string(), "12.5");
         assert_eq!(Dec::parse("-0.0001").unwrap().to_string(), "-0.0001");
-        assert_eq!(Value::infer("007"), Value::Text("007".into()));
+        for exact in ["007", "1.10", "-0", "12.50"] {
+            assert_eq!(Value::infer(exact).render(), exact);
+            assert_eq!(Value::infer(exact), Value::Text(exact.into()));
+        }
         assert_eq!(Value::infer("1.00001"), Value::Text("1.00001".into()));
     }
     #[test]

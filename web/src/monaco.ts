@@ -17,5 +17,16 @@ export function editor(host: HTMLElement, value: string, changed: (v: string) =>
     ariaLabel: 'Starlark resolution rules',
   });
   instance.onDidChangeModelContent(() => changed(instance.getValue()));
-  return { value: instance.getValue(), dispose: () => instance.dispose() };
+  // Point at the line Starlark reported.
+  const mark = (message: string | null) => {
+    const model = instance.getModel();
+    if (!model) return;
+    const at = message?.match(/rules\.star:(\d+):(\d+)/);
+    const line = Number(at?.[1]);
+    monaco.editor.setModelMarkers(model, 'starlark', at && line <= model.getLineCount()
+      ? [{ message: message ?? '', severity: monaco.MarkerSeverity.Error, startLineNumber: line, startColumn: Number(at[2]), endLineNumber: line, endColumn: model.getLineMaxColumn(line) }]
+      : []);
+    if (at) instance.revealLine(line);
+  };
+  return { value: instance.getValue(), mark, dispose: () => instance.dispose() };
 }

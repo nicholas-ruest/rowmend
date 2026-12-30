@@ -9,13 +9,12 @@ impl Workspace {
     pub fn export(&self, kind: &str) -> Result<String, Refused> {
         if kind == "journal" {
             let entries = self.entries();
-            let receipts: Result<Vec<_>, _> = (0..entries.len())
-                .map(|i| rm_notary::receipt(&entries, i))
-                .collect();
-            let doc = serde_json::json!({ "root": rm_notary::root(&entries), "receipts": receipts.map_err(refuse)? });
+            let receipts = rm_notary::receipts(&entries).map_err(refuse)?;
+            let doc =
+                serde_json::json!({ "root": rm_notary::root(&entries), "receipts": receipts });
             return serde_json::to_string_pretty(&doc).map_err(refuse);
         }
-        let open = self.view().needed;
+        let open = self.probe().cells.len();
         if open > 0 {
             return Err(Refused(format!(
                 "{open} conflicts can still change a check; decide them before exporting"
@@ -103,9 +102,15 @@ impl Workspace {
     /// Verifies a downloaded file against a receipt, independent of the open workspace.
     pub fn verify_receipt(receipt: &str, file: &[u8]) -> Result<String, Refused> {
         let (name, key) = rm_attest::identify(receipt, file).map_err(refuse)?;
-        Ok(format!(
+        let mut verdict = format!(
             "{name} matches the signed receipt. Signer key {}",
             &key[..16]
-        ))
+        );
+        if name == "rowmend-journal.json" {
+            let text = std::str::from_utf8(file).map_err(refuse)?;
+            let n = rm_notary::verify_journal(text).map_err(refuse)?;
+            verdict += &format!(". {n} journal entries proven included under its root");
+        }
+        Ok(verdict)
     }
 }

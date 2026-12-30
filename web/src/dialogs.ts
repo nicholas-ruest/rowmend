@@ -105,14 +105,22 @@ export async function rulesDialog(engine: Engine, done: (message: string) => voi
     h('div', { class: 'actions' },
       h('button', {
         type: 'button', class: 'primary',
-        onclick: () => {
-          const result = engine.applyRules(code);
-          if (!result.ok) {
-            error.textContent = `${result.message}. Nothing was applied.`;
-            return;
-          }
-          node.close();
-          done(`Rules decided ${result.count} conflicts.`);
+        onclick: (event: Event) => {
+          const apply = event.target as HTMLButtonElement;
+          apply.disabled = true;
+          error.textContent = '';
+          instance.mark(null);
+          void engine.applyRules(code).then((result) => {
+            apply.disabled = false;
+            if (!node.isConnected) return;
+            if (!result.ok) {
+              error.textContent = `${result.message}. Nothing was applied.`;
+              instance.mark(result.message);
+              return;
+            }
+            node.close();
+            done(`Rules decided ${result.count} conflicts.`);
+          });
         },
       }, 'Apply rules')),
   );

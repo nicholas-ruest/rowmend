@@ -36,7 +36,10 @@ fn scalar(e: &Element, at: &str) -> Result<Value, IonError> {
             let d = e.as_decimal().ok_or_else(bad)?;
             Value::Num(plain_decimal(&d.to_string()).ok_or_else(bad)?)
         }
-        IonType::String | IonType::Symbol => Value::infer(e.as_text().ok_or_else(bad)?),
+        IonType::String | IonType::Symbol => match e.as_text().ok_or_else(bad)? {
+            "" => Value::Null,
+            s => Value::Text(s.to_owned()),
+        },
         IonType::Timestamp => Value::Text(e.to_string()),
         _ => return Err(bad()),
     })

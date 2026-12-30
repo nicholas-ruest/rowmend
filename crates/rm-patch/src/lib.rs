@@ -4,6 +4,7 @@
 use rm_merge::{Cell, Merged, Side};
 use rm_value::Value;
 use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// A cell the output took from a default because no one reviewed it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -93,11 +94,13 @@ pub type SourceRows = Vec<(String, Vec<Value>)>;
 /// Steps that transform `output` back into `source`.
 pub fn inverse(output: &Output, source: &SourceRows) -> Vec<Inverse> {
     let mut steps = Vec::new();
+    let by_key: BTreeMap<&str, &Vec<Value>> = source.iter().map(|(k, c)| (k.as_str(), c)).collect();
+    let kept: BTreeSet<&str> = output.rows.iter().map(|r| r.0.as_str()).collect();
     for (key, cells) in &output.rows {
-        match source.iter().find(|s| &s.0 == key) {
+        match by_key.get(key.as_str()) {
             None => steps.push(Inverse::Remove { key: key.clone() }),
-            Some((_, original)) => {
-                for ((column, now), was) in output.columns.iter().zip(cells).zip(original) {
+            Some(original) => {
+                for ((column, now), was) in output.columns.iter().zip(cells).zip(original.iter()) {
                     if now != was {
                         steps.push(Inverse::Set {
                             key: key.clone(),
@@ -110,7 +113,7 @@ pub fn inverse(output: &Output, source: &SourceRows) -> Vec<Inverse> {
         }
     }
     for (key, cells) in source {
-        if !output.rows.iter().any(|r| &r.0 == key) {
+        if !kept.contains(key.as_str()) {
             steps.push(Inverse::Insert {
                 key: key.clone(),
                 cells: cells.clone(),
@@ -122,23 +125,29 @@ pub fn inverse(output: &Output, source: &SourceRows) -> Vec<Inverse> {
 
 /// Applies inverse steps; used to prove reversibility before export.
 pub fn undo(output: &Output, steps: &[Inverse]) -> SourceRows {
-    let mut rows = output.rows.clone();
+    let mut rows: BTreeMap<String, Vec<Value>> = output.rows.iter().cloned().collect();
+    let column_at: BTreeMap<&str, usize> = output
+        .columns
+        .iter()
+        .enumerate()
+        .map(|(i, c)| (c.as_str(), i))
+        .collect();
     for s in steps {
         match s {
             Inverse::Set { key, column, value } => {
-                if let (Some(r), Some(i)) = (
-                    rows.iter_mut().find(|r| &r.0 == key),
-                    output.columns.iter().position(|c| c == column),
-                ) {
-                    r.1[i] = value.clone();
+                if let (Some(r), Some(&i)) = (rows.get_mut(key), column_at.get(column.as_str())) {
+                    r[i] = value.clone();
                 }
             }
-            Inverse::Remove { key } => rows.retain(|r| &r.0 != key),
-            Inverse::Insert { key, cells } => rows.push((key.clone(), cells.clone())),
+            Inverse::Remove { key } => {
+                rows.remove(key);
+            }
+            Inverse::Insert { key, cells } => {
+                rows.insert(key.clone(), cells.clone());
+            }
         }
     }
-    rows.sort_by(|a, b| a.0.cmp(&b.0));
-    rows
+    rows.into_iter().collect()
 }
 
 #[cfg(test)]

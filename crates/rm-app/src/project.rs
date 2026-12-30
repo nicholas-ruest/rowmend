@@ -7,7 +7,7 @@ use rm_merge::{Cell, Side};
 use rm_necessity::{necessary, CellRef, PRESENCE};
 use rm_resolution::{Address, Event};
 use rm_value::{Table, Value};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 fn side(s: Side) -> &'static str {
     match s {
@@ -21,13 +21,29 @@ fn shown(v: &Value) -> String {
     v.render()
 }
 
-fn lookup(t: Option<&Table>, key_col: &str, key: &str, column: &str) -> Option<String> {
-    let t = t?;
-    let (k, c) = (t.col(key_col)?, t.col(column)?);
-    t.rows
-        .iter()
-        .find(|r| r[k].render() == key)
-        .map(|r| shown(&r[c]))
+/// Source rows by rendered key, so that building the screen stays linear.
+struct Keyed<'a> {
+    table: &'a Table,
+    rows: BTreeMap<String, usize>,
+}
+
+impl<'a> Keyed<'a> {
+    fn new(table: &'a Table, key: &str) -> Keyed<'a> {
+        let rows = table.col(key).map_or_else(BTreeMap::new, |k| {
+            table
+                .rows
+                .iter()
+                .enumerate()
+                .map(|(i, r)| (r[k].render(), i))
+                .collect()
+        });
+        Keyed { table, rows }
+    }
+
+    fn cell(&self, key: &str, column: &str) -> Option<String> {
+        let c = self.table.col(column)?;
+        self.rows.get(key).map(|&i| shown(&self.table.rows[i][c]))
+    }
 }
 
 fn describe(e: &Event) -> String {
@@ -86,6 +102,9 @@ pub(crate) fn view(w: &Workspace) -> View {
         .iter()
         .position(|c| c == "company" || c == "name");
 
+    let left_rows = Keyed::new(&w.left, &w.inputs.key);
+    let right_rows = Keyed::new(&w.right, &w.inputs.key);
+    let base_rows = w.base.as_ref().map(|t| Keyed::new(t, &w.inputs.key));
     let records = navigator
         .iter()
         .filter_map(|item| {
@@ -101,19 +120,17 @@ pub(crate) fn view(w: &Workspace) -> View {
                 .map(|(column, cell)| {
                     let at = CellRef { row, column };
                     let name = (column != PRESENCE).then(|| original.columns[column].clone());
-                    let from = |t: Option<&Table>| match &name {
-                        Some(n) => lookup(t, &w.inputs.key, &r.key, n),
+                    let from = |t: Option<&Keyed>| match &name {
+                        Some(n) => t.and_then(|t| t.cell(&r.key, n)),
                         None => t.map(|t| {
-                            let has = t
-                                .col(&w.inputs.key)
-                                .is_some_and(|k| t.rows.iter().any(|x| x[k].render() == r.key));
+                            let has = t.rows.contains_key(&r.key);
                             if has { "present" } else { "absent" }.to_owned()
                         }),
                     };
                     let (left, right, base) = (
-                        from(Some(&w.left)),
-                        from(Some(&w.right)),
-                        from(w.base.as_ref()),
+                        from(Some(&left_rows)),
+                        from(Some(&right_rows)),
+                        from(base_rows.as_ref()),
                     );
                     let address = Address {
                         key: r.key.clone(),

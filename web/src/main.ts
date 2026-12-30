@@ -31,6 +31,10 @@ async function main(): Promise<void> {
   const report = (outcome: Outcome, ok: string) => {
     failed = !outcome.ok;
     message = outcome.ok ? ok : outcome.message;
+    if (outcome.ok && !engine.saved) {
+      failed = true;
+      message = `${ok} This browser could not store it: use Files, Save workspace before leaving.`;
+    }
     announce.textContent = `${message} ${outcome.ok ? progressLine(engine.view()) : ''}`;
   };
   const select = (key: string, focus?: string) => {
@@ -166,6 +170,8 @@ async function main(): Promise<void> {
               item('Resolution rules', 'rules', () => void rulesDialog(engine, after)),
               item('Save workspace', 'save', () => download('rowmend-workspace.json', engine.save())),
               item('Restore workspace', 'restore', restoreFile),
+              Engine.unreadable() !== null &&
+                item('Download unreadable saved work', 'unreadable', () => download('rowmend-unreadable.json', Engine.unreadable() ?? '')),
               item('Verify a receipt', 'verify', verifyDialog),
               item('Reset sample', 'reset', () => {
                 const result = engine.reset();

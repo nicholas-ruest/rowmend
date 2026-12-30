@@ -1,8 +1,12 @@
 import init, { App } from './wasm/rm_wasm.js';
 import type { View } from './contract';
+import type { RulesResult } from './rules-worker';
+import RulesWorker from './rules-worker?worker';
 
 const STORE = 'rowmend.workspace.v2';
 const KEY_STORE = 'rowmend.signing-seed.v1';
+const UNREADABLE = 'rowmend.workspace.unreadable';
+const RULES_LIMIT_MS = 4000;
 
 export type Outcome = { ok: true } | { ok: false; message: string };
 
@@ -17,13 +21,24 @@ export class Engine {
     const saved = readStore();
     if (saved !== null) {
       const result = engine.run(() => engine.app.restore(saved), false);
-      notice = result.ok ? null : `Saved work could not be restored (${result.message}). Showing the sample.`;
+      if (!result.ok) {
+        // Keep it before the next decision overwrites the normal slot.
+        const kept = writeStore(saved, UNREADABLE);
+        notice = `Saved work could not be restored (${result.message}). Showing the sample.${kept ? ' The saved copy is kept; download it from Files.' : ''}`;
+      }
     }
     return { engine, notice };
   }
 
   view(): View {
     return JSON.parse(this.app.view()) as View;
+  }
+
+  /** False after a change that this browser could not store. */
+  saved = true;
+
+  static unreadable(): string | null {
+    return readStore(UNREADABLE);
   }
 
   private run(command: () => unknown, persist = true): Outcome {
@@ -34,9 +49,9 @@ export class Engine {
     }
     if (persist) {
       try {
-        writeStore(this.app.save());
+        this.saved = writeStore(this.app.save());
       } catch {
-        // Too large to save: the change stands for this session.
+        this.saved = false;
       }
     }
     return { ok: true };
@@ -75,10 +90,26 @@ export class Engine {
     const outcome = this.run(() => (key = this.app.undo()));
     return { ...outcome, key };
   }
-  applyRules(source: string): Outcome & { count: number } {
-    let count = 0;
-    const outcome = this.run(() => (count = this.app.apply_rules(source)));
-    return { ...outcome, count };
+  /** Runs the rules in a worker with a wall-clock limit; nothing changes unless they finish. */
+  async applyRules(source: string): Promise<Outcome & { count: number }> {
+    const job = { saved: this.app.save(), source };
+    const worker = new RulesWorker();
+    const result = await new Promise<RulesResult>((done) => {
+      const timer = setTimeout(() => done({ ok: false, message: `rule error: stopped after ${RULES_LIMIT_MS / 1000} seconds` }), RULES_LIMIT_MS);
+      worker.onmessage = (event: MessageEvent<RulesResult>) => {
+        clearTimeout(timer);
+        done(event.data);
+      };
+      worker.onerror = () => {
+        clearTimeout(timer);
+        done({ ok: false, message: 'rule error: the rule worker failed' });
+      };
+      worker.postMessage(job);
+    });
+    worker.terminate();
+    if (!result.ok) return { ...result, count: 0 };
+    if (this.app.save() !== job.saved) return { ok: false, message: 'the workspace changed while the rules ran', count: 0 };
+    return { ...this.restore(result.saved), count: result.count };
   }
   open(inputsJson: string): Outcome {
     return this.run(() => this.app.open(inputsJson));
@@ -113,10 +144,12 @@ function readStore(name = STORE): string | null {
   }
 }
 
-function writeStore(value: string, name = STORE): void {
+/** False in private mode or over quota: the workspace works but will not survive a reload. */
+function writeStore(value: string, name = STORE): boolean {
   try {
     localStorage.setItem(name, value);
+    return true;
   } catch {
-    // Private mode or quota: the workspace still works, it just will not survive a reload.
+    return false;
   }
 }
