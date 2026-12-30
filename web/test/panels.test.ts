@@ -5,7 +5,7 @@ import { progressLine } from '../src/panels';
 import { recordDiff } from '../src/record';
 
 const view: View = {
-  navigator: [], records: [], checks: [], conflicts: 3, needed: 1, decided: 0, identical: 0, next: null, journal: [], root: '', report: [],
+  navigator: [], records: [], checks: [], conflicts: 3, needed: 1, decided: 0, identical: 0, next: null, journal: [], patterns: [], signoff: { state: 'locked', detail: '' }, activity: [], root: '', report: [],
 };
 const record: RecordView = {
   key: 'K1',
@@ -25,7 +25,7 @@ describe('presentation', () => {
 
   it('renders untrusted text as text and sends the chosen index to Rust', () => {
     const decide = vi.fn();
-    const node = recordDiff(record, view, { decide, revert: vi.fn() }, false, vi.fn());
+    const node = recordDiff(record, view, { decide, revert: vi.fn(), compare: vi.fn() }, false, vi.fn());
     expect(node.querySelector('img')).toBeNull();
     const radios = node.querySelectorAll<HTMLButtonElement>('[role="radio"]');
     expect(radios).toHaveLength(2);

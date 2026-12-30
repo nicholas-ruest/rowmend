@@ -43,9 +43,9 @@ impl Workspace {
         let (drift, _) = plan.preflight(&rows(&fresh, &self.inputs.key, &columns)?);
         let steps = plan.steps().len();
         Ok(match drift.first() {
-            None => format!("Preflight clean: all {steps} planned changes still apply."),
+            None => format!("Preflight clean: the target matches what was reviewed; {steps} planned changes apply."),
             Some(d) => format!(
-                "{} of {steps} planned changes have drifted. First: {} {} expected {}, found {}.",
+                "The target has drifted: {} differences since the review. First: {} {} was {}, now {}.",
                 drift.len(),
                 d.key,
                 d.column.as_deref().unwrap_or("record"),

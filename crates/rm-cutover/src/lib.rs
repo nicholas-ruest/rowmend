@@ -1,9 +1,9 @@
 //! The change plan for the target system: what to run, what to check first, how to go back.
 //!
 //! A [`Plan`] is the difference between the new platform's export and the merged result.
-//! Every step carries the value it expects to replace, so a fresh export taken just before
-//! cutover can be checked for drift ([`Plan::preflight`]) and SQL updates never overwrite a
-//! row that changed meanwhile.
+//! The plan remembers the rows it was drafted from, so a fresh export taken just before
+//! cutover can be checked for any drift since the review ([`Plan::preflight`]), and SQL
+//! updates never overwrite a cell that changed meanwhile.
 //!
 //! Invariants: applying the plan to the rows it was drafted from yields the merged rows,
 //! and rolling back yields the drafted-from rows again.
@@ -47,14 +47,14 @@ pub enum Step {
     },
 }
 
-/// A place where the target no longer matches what the plan was drafted from.
+/// A place where the target no longer matches what was reviewed.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Drift {
     /// Row key.
     pub key: String,
     /// Column, or `None` for the row itself.
     pub column: Option<String>,
-    /// What the plan expects.
+    /// What was reviewed.
     pub expected: String,
     /// What the fresh export holds.
     pub found: String,
@@ -74,7 +74,7 @@ pub enum CutoverEvent {
     },
     /// A preflight ran.
     Preflighted {
-        /// Steps whose precondition no longer holds.
+        /// Differences from the reviewed export.
         drifted: usize,
     },
 }
@@ -96,6 +96,8 @@ pub struct Plan {
     columns: Vec<String>,
     key_column: String,
     steps: Vec<Step>,
+    /// The reviewed target rows the steps were drafted from.
+    base: Rows,
 }
 
 fn shown(v: &Value) -> String {
@@ -150,6 +152,7 @@ impl Plan {
             columns,
             key_column: key_column.to_owned(),
             steps,
+            base: current.clone(),
         })
     }
 
@@ -172,37 +175,31 @@ impl Plan {
         self.columns.iter().position(|c| c == name).unwrap_or(0)
     }
 
-    /// Every step whose precondition the fresh rows no longer meet.
+    /// Everything that differs between the reviewed export and a fresh one. A change to a
+    /// cell no step touches still matters: the decisions were made looking at the old value.
     pub fn preflight(&self, fresh: &Rows) -> (Vec<Drift>, CutoverEvent) {
         let mut drift = Vec::new();
-        for step in &self.steps {
-            let mut note = |key: &String, column: Option<&String>, expected: String, found: String| {
-                drift.push(Drift {
-                    key: key.clone(),
-                    column: column.cloned(),
-                    expected,
-                    found,
-                });
+        let mut note = |key: &String, column: Option<&String>, expected: String, found: String| {
+            drift.push(Drift {
+                key: key.clone(),
+                column: column.cloned(),
+                expected,
+                found,
+            });
+        };
+        for (key, was) in &self.base {
+            let Some(now) = fresh.get(key) else {
+                note(key, None, "the reviewed row".into(), "no row".into());
+                continue;
             };
-            match step {
-                Step::Insert { key, .. } => {
-                    if fresh.contains_key(key) {
-                        note(key, None, "no row".into(), "a row".into());
-                    }
+            for ((column, a), b) in self.columns.iter().zip(was).zip(now) {
+                if a != b {
+                    note(key, Some(column), shown(a), shown(b));
                 }
-                Step::Update {
-                    key, column, from, ..
-                } => match fresh.get(key).and_then(|r| r.get(self.column(column))) {
-                    Some(v) if v == from => {}
-                    Some(v) => note(key, Some(column), shown(from), shown(v)),
-                    None => note(key, Some(column), shown(from), "no row".into()),
-                },
-                Step::Delete { key, cells } => match fresh.get(key) {
-                    Some(r) if r == cells => {}
-                    Some(_) => note(key, None, "the reviewed row".into(), "a changed row".into()),
-                    None => note(key, None, "the reviewed row".into(), "no row".into()),
-                },
             }
+        }
+        for key in fresh.keys().filter(|k| !self.base.contains_key(*k)) {
+            note(key, None, "no row".into(), "a new row".into());
         }
         let event = CutoverEvent::Preflighted {
             drifted: drift.len(),
@@ -210,11 +207,7 @@ impl Plan {
         (drift, event)
     }
 
-    /// Applies every step to `rows`, or none if any precondition fails.
-    pub fn apply(&self, rows: &Rows) -> Result<Rows, CutoverError> {
-        if let Some(d) = self.preflight(rows).0.first() {
-            return Err(CutoverError::Drifted(d.key.clone()));
-        }
+    fn run(&self, rows: &Rows) -> Rows {
         let mut out = rows.clone();
         for step in &self.steps {
             match step {
@@ -233,7 +226,15 @@ impl Plan {
                 }
             }
         }
-        Ok(out)
+        out
+    }
+
+    /// Applies every step to `rows`, or nothing if they drifted from the reviewed rows.
+    pub fn apply(&self, rows: &Rows) -> Result<Rows, CutoverError> {
+        match self.preflight(rows).0.first() {
+            Some(d) => Err(CutoverError::Drifted(d.key.clone())),
+            None => Ok(self.run(rows)),
+        }
     }
 
     /// The plan that undoes this one.
@@ -262,6 +263,7 @@ impl Plan {
             columns: self.columns.clone(),
             key_column: self.key_column.clone(),
             steps,
+            base: self.run(&self.base),
         }
     }
 
