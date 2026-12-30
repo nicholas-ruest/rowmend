@@ -1,0 +1,11 @@
+target/
+node_modules/
+dist/
+web/src/wasm/
+test-results/
+playwright-report/
+.claude-flow/
+.claude/
+.swarm/
+*.db
+.DS_Store
