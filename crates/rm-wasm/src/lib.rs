@@ -106,3 +106,20 @@ impl App {
         Workspace::sample_rules().to_owned()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Error paths construct JavaScript values and are exercised in the browser journeys.
+    #[test]
+    fn adapter_round_trips_the_sample() {
+        let mut app = App::new().ok().unwrap();
+        assert!(app.view().ok().unwrap().contains("\"needed\""));
+        assert!(App::sample_inputs().ok().unwrap().contains("account"));
+        assert!(app.apply_rules(&App::sample_rules()).ok().unwrap() > 0);
+        let saved = app.save().ok().unwrap();
+        assert!(app.restore(&saved).is_ok());
+        assert_eq!(App::new_seed().ok().unwrap().len(), 64);
+    }
+}
