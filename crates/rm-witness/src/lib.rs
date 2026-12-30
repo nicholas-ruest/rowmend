@@ -67,6 +67,43 @@ pub fn verify(records: &[WitnessRecord], entries: &[Vec<u8>]) -> Result<(), Witn
     Ok(())
 }
 
+/// The durable part of a record, stored in saved workspaces.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Link {
+    /// Position.
+    pub sequence: u64,
+    /// Folded hash of the previous link.
+    pub prev: u32,
+    /// Folded hash of this link.
+    pub hash: u32,
+    /// Content digest prefix.
+    pub payload: u64,
+}
+
+/// Links to persist for a journal.
+pub fn links(entries: &[Vec<u8>]) -> Vec<Link> {
+    chain(entries)
+        .iter()
+        .map(|r| Link { sequence: r.sequence, prev: r.prev_hash, hash: r.record_hash, payload: u64::from_le_bytes(r.payload) })
+        .collect()
+}
+
+/// Verifies stored links against the journal that was actually loaded.
+pub fn verify_links(stored: &[Link], entries: &[Vec<u8>]) -> Result<(), WitnessError> {
+    let records: Vec<WitnessRecord> = stored
+        .iter()
+        .map(|l| {
+            let mut r = WitnessRecord::zeroed();
+            r.sequence = l.sequence;
+            r.prev_hash = l.prev;
+            r.record_hash = l.hash;
+            r.payload = l.payload.to_le_bytes();
+            r
+        })
+        .collect();
+    verify(&records, entries)
+}
+
 /// Short hex form of a record link for display.
 pub fn link_hex(r: &WitnessRecord) -> String {
     format!("{:08x}", r.record_hash)
@@ -84,6 +121,9 @@ mod tests {
         edited[1] = b"B".to_vec();
         assert_eq!(verify(&c, &edited), Err(WitnessError::Mismatch(1)));
         assert!(verify(&c[..2], &e).is_err());
+        assert_eq!(verify_links(&links(&e), &e), Ok(()));
+        assert!(verify_links(&links(&e), &e[..2]).is_err());
+        assert!(verify_links(&links(&e[..2]), &e).is_err());
         let swapped = [c[1], c[0], c[2]];
         assert!(matches!(verify(&swapped, &e), Err(WitnessError::Chain(_))));
     }

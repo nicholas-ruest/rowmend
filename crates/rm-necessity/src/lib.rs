@@ -48,6 +48,25 @@ pub struct Necessity {
     pub per_check: Vec<usize>,
 }
 
+/// A check reached exactly one possible answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CheckSettled {
+    /// Check position.
+    pub check: usize,
+}
+
+/// Domain events between two probes: checks that just became settled.
+pub fn newly_settled(before: &Necessity, after: &Necessity) -> Vec<CheckSettled> {
+    before
+        .per_check
+        .iter()
+        .zip(&after.per_check)
+        .enumerate()
+        .filter(|(_, (b, a))| **b > 0 && **a == 0)
+        .map(|(check, _)| CheckSettled { check })
+        .collect()
+}
+
 /// Runs the filter for every check.
 pub fn necessary(merged: &Merged, checks: &[Check]) -> Necessity {
     let mut out = Necessity::default();

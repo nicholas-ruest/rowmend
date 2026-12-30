@@ -18,6 +18,13 @@ pub enum IdentityError {
     Duplicate(String),
 }
 
+/// All rows of an export have distinct keys.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RowsIdentified {
+    /// Number of rows.
+    pub rows: usize,
+}
+
 /// Rows indexed by key, preserving the source table.
 #[derive(Clone, Debug)]
 pub struct Indexed<'a> {
@@ -46,6 +53,11 @@ impl<'a> Indexed<'a> {
         Ok(Indexed { table, rows })
     }
 
+    /// Domain event: every row received a unique identity.
+    pub fn identified(&self) -> RowsIdentified {
+        RowsIdentified { rows: self.rows.len() }
+    }
+
     /// The value of `column` for `key`, if both exist.
     pub fn value(&self, key: &str, column: &str) -> Option<&Value> {
         Some(&self.table.rows[*self.rows.get(key)?][self.table.col(column)?])
@@ -66,6 +78,8 @@ mod tests {
             Indexed::new(&dup, "id").unwrap_err(),
             IdentityError::Duplicate("1".into())
         );
+        let one = t(vec![Value::infer("1")]);
+        assert_eq!(Indexed::new(&one, "id").unwrap().identified().rows, 1);
         let blank = t(vec![Value::Null]);
         assert_eq!(
             Indexed::new(&blank, "id").unwrap_err(),

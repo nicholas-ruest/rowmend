@@ -98,4 +98,6 @@ pub struct View {
     pub journal: Vec<JournalView>,
     /// Merkle root of the journal.
     pub root: String,
+    /// What ingestion, alignment, identity and merge did, in words.
+    pub report: Vec<String>,
 }

@@ -18,6 +18,15 @@ pub enum SchemaError {
     Collision(String),
 }
 
+/// Columns were renamed or dropped as declared.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ColumnsAligned {
+    /// Renamed columns.
+    pub renamed: usize,
+    /// Ignored columns.
+    pub ignored: usize,
+}
+
 /// Parsed alignment rules.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Mapping {
@@ -81,6 +90,12 @@ impl Mapping {
         Ok(Table { columns, rows })
     }
 
+    /// Domain event: what alignment did to one export.
+    pub fn aligned(&self, before: &Table, after: &Table) -> ColumnsAligned {
+        let renamed = before.columns.iter().filter(|c| self.renames.iter().any(|r| &&r.0 == c)).count();
+        ColumnsAligned { renamed, ignored: before.columns.len() - after.columns.len() }
+    }
+
     /// Whether two values are the same after the declared normalization.
     pub fn same(&self, column: &str, a: &Value, b: &Value) -> bool {
         let norm = |v: &Value| match v {
@@ -111,6 +126,7 @@ mod tests {
             rows: vec![],
         };
         assert_eq!(m.apply(&t).unwrap().columns, ["email"]);
+        assert_eq!(m.aligned(&t, &m.apply(&t).unwrap()), ColumnsAligned { renamed: 1, ignored: 0 });
         assert!(m.same(
             "email",
             &Value::Text("A@x ".into()),

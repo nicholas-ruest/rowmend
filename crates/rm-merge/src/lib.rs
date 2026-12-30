@@ -68,6 +68,17 @@ pub struct Row {
     pub cells: Vec<Cell>,
 }
 
+/// A merge finished.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DivergenceFound {
+    /// Distinct keys.
+    pub records: usize,
+    /// Cells needing a choice.
+    pub conflicts: usize,
+    /// Rows removed because one side deleted them untouched.
+    pub dropped: usize,
+}
+
 /// The merged, partially undecided dataset.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Merged {
@@ -78,6 +89,12 @@ pub struct Merged {
 }
 
 impl Merged {
+    /// Domain event: what the merge settled alone and what it could not.
+    pub fn diverged(&self) -> DivergenceFound {
+        let orphaned = self.rows.iter().filter(|r| r.presence.domain() == vec![&Value::Bool(false)]).count();
+        DivergenceFound { records: self.rows.len(), conflicts: self.open_count(), dropped: orphaned }
+    }
+
     /// Count of undecided cells including row presence.
     pub fn open_count(&self) -> usize {
         let open = |c: &Cell| usize::from(matches!(c, Cell::Open(_)));

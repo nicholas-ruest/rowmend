@@ -56,6 +56,7 @@ pub struct Inputs {
 struct Snapshot {
     inputs: Inputs,
     events: Vec<Event>,
+    witness: Vec<rm_witness::Link>,
 }
 
 /// A refusal, already phrased for the user.
@@ -85,6 +86,7 @@ pub struct Workspace {
     base: Option<Table>,
     checks: Vec<Check>,
     session: Session,
+    report: Vec<String>,
 }
 
 impl Workspace {

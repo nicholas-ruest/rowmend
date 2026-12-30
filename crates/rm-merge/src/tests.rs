@@ -42,6 +42,7 @@ fn presence_follows_ancestor() {
         &[["3", "n"]],
     );
     assert_eq!(m.rows[0].presence, Cell::Settled(Value::Bool(false)));
+    assert_eq!(m.diverged(), DivergenceFound { records: 3, conflicts: m.open_count(), dropped: 1 });
     assert!(matches!(m.rows[1].presence, Cell::Open(_)));
     assert_eq!(m.rows[2].presence, Cell::Settled(Value::Bool(true)));
 }

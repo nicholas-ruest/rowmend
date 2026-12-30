@@ -238,5 +238,6 @@ pub(crate) fn view(w: &Workspace) -> View {
         next,
         journal,
         root: rm_notary::root(&entries),
+        report: w.report.clone(),
     }
 }
