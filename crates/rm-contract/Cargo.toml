@@ -9,3 +9,4 @@ repository.workspace = true
 [dependencies]
 rm-app.workspace = true
 rm-viz.workspace = true
+serde_json.workspace = true

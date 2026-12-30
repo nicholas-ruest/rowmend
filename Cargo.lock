@@ -1451,6 +1451,7 @@ version = "0.1.0"
 dependencies = [
  "rm-app",
  "rm-viz",
+ "serde_json",
 ]
 
 [[package]]
@@ -1579,6 +1580,7 @@ version = "0.1.0"
 dependencies = [
  "rm-merge",
  "rm-necessity",
+ "rm-value",
  "serde",
 ]
 

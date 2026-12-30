@@ -10,3 +10,6 @@ repository.workspace = true
 rm-necessity.workspace = true
 rm-merge.workspace = true
 serde.workspace = true
+
+[dev-dependencies]
+rm-value.workspace = true

@@ -12,3 +12,6 @@ rm-merge.workspace = true
 rm-necessity.workspace = true
 rm-checks.workspace = true
 serde.workspace = true
+
+[dev-dependencies]
+rm-value.workspace = true

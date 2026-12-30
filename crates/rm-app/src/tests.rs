@@ -1,0 +1,66 @@
+use super::*;
+
+fn sample() -> Workspace {
+    Workspace::open(Workspace::sample_inputs()).unwrap()
+}
+
+fn finish(w: &mut Workspace) -> usize {
+    let mut n = 0;
+    while let Some((key, column)) = w.view().next {
+        w.decide(&key, column.as_deref(), 0).unwrap();
+        n += 1;
+    }
+    n
+}
+
+#[test]
+fn primary_workflow_settles_checks_with_fewer_than_all_reviews() {
+    let mut w = sample();
+    let start = w.view();
+    assert!(start.needed > 0 && start.needed < start.conflicts);
+    assert!(w.export("csv").is_err());
+    let reviews = finish(&mut w);
+    assert!(reviews < start.conflicts);
+    let done = w.view();
+    assert!(done.checks.iter().all(|c| c.settled && !c.answer.is_empty()));
+    assert!(w.export("csv").unwrap().starts_with("account,"));
+    for kind in ["json", "ion", "reverse-left", "reverse-right", "journal"] {
+        assert!(!w.export(kind).unwrap().is_empty(), "{kind}");
+    }
+    assert!(w.export("nope").is_err());
+}
+
+#[test]
+fn save_restore_and_undo_are_deterministic() {
+    let mut w = sample();
+    finish(&mut w);
+    let saved = w.save().unwrap();
+    let again = Workspace::restore(&saved).unwrap();
+    assert_eq!(again.view().root, w.view().root);
+    assert_eq!(again.export("json").unwrap(), w.export("json").unwrap());
+    assert!(Workspace::restore(&saved.replace("reviewer", "intruder")).is_err());
+    let before = w.view().decided;
+    w.undo().unwrap();
+    assert_eq!(w.view().decided, before - 1);
+}
+
+#[test]
+fn refused_commands_change_nothing() {
+    let mut w = sample();
+    let root = w.view().root;
+    assert!(w.decide("AC-9999", Some("mrr"), 0).is_err());
+    assert!(w.decide("AC-1001", Some("mrr"), 9).is_err());
+    assert!(w.apply_rules("def resolve(k, c, s): return 'sideways'").is_err());
+    assert_eq!(w.view().root, root);
+    let mut bad = Workspace::sample_inputs();
+    bad.right.text = "[{".into();
+    assert!(Workspace::open(bad).unwrap_err().0.starts_with("New export"));
+}
+
+#[test]
+fn rules_apply_atomically_and_are_attributed() {
+    let mut w = sample();
+    let n = w.apply_rules(Workspace::sample_rules()).unwrap();
+    assert!(n > 0);
+    assert!(w.view().journal.iter().all(|j| j.text.starts_with("rules")));
+}
