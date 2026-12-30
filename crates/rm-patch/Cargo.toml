@@ -1,0 +1,12 @@
+[package]
+name = "rm-patch"
+description = "Apply decisions and produce inverse patches"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rm-value.workspace = true
+rm-merge.workspace = true
+serde.workspace = true

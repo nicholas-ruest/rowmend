@@ -1,0 +1,12 @@
+[package]
+name = "rm-ingest-ion"
+description = "Amazon Ion export reader"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rm-value.workspace = true
+ion-rs.workspace = true
+thiserror.workspace = true

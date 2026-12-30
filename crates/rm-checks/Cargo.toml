@@ -1,0 +1,12 @@
+[package]
+name = "rm-checks"
+description = "Cutover check language and evaluation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rm-value.workspace = true
+serde.workspace = true
+thiserror.workspace = true

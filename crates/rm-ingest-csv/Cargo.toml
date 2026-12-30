@@ -1,0 +1,11 @@
+[package]
+name = "rm-ingest-csv"
+description = "Bounded CSV export reader"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rm-value.workspace = true
+thiserror.workspace = true

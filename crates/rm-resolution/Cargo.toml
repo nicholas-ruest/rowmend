@@ -1,0 +1,13 @@
+[package]
+name = "rm-resolution"
+description = "Reversible row-level resolution aggregate"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rm-value.workspace = true
+rm-merge.workspace = true
+serde.workspace = true
+thiserror.workspace = true

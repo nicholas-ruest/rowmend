@@ -1,0 +1,11 @@
+[package]
+name = "rm-identity"
+description = "Row identity matching by key"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rm-value.workspace = true
+thiserror.workspace = true

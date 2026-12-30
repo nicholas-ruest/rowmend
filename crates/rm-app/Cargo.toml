@@ -1,0 +1,31 @@
+[package]
+name = "rm-app"
+description = "Application service and view model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rm-value.workspace = true
+rm-ingest-csv.workspace = true
+rm-ingest-json.workspace = true
+rm-ingest-ion.workspace = true
+rm-schema.workspace = true
+rm-identity.workspace = true
+rm-merge.workspace = true
+rm-checks.workspace = true
+rm-necessity.workspace = true
+rm-policy.workspace = true
+rm-resolution.workspace = true
+rm-witness.workspace = true
+rm-notary.workspace = true
+rm-patch.workspace = true
+rm-export.workspace = true
+rm-workspace.workspace = true
+rm-triage.workspace = true
+rm-viz.workspace = true
+rm-sample.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

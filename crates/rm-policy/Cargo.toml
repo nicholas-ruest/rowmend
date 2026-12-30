@@ -1,0 +1,13 @@
+[package]
+name = "rm-policy"
+description = "Starlark resolution rules"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rm-value.workspace = true
+rm-merge.workspace = true
+starlark.workspace = true
+thiserror.workspace = true

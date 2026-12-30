@@ -1,0 +1,14 @@
+[package]
+name = "rm-export"
+description = "CSV, JSON and Ion writers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rm-value.workspace = true
+rm-patch.workspace = true
+serde_json.workspace = true
+ion-rs.workspace = true
+thiserror.workspace = true

@@ -1,0 +1,11 @@
+[package]
+name = "rm-contract"
+description = "Generated TypeScript contract"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rm-app.workspace = true
+rm-viz.workspace = true

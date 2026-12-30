@@ -1,0 +1,48 @@
+[workspace]
+members = ["crates/*"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/nicholas-ruest/rowmend"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+starlark = "=0.14.3"
+ion-rs = "=1.4.0"
+rvm-witness = { version = "=0.1.1", default-features = false }
+rvm-types = "=0.1.1"
+rucelium-notary = { git = "https://github.com/ruvnet/RuCelium", rev = "da9794bfb9f264862677a9240ee47fd66ab854c6", version = "0.1.0" }
+wasm-bindgen = "0.2"
+getrandom = { version = "0.4", features = ["wasm_js"] }
+rm-value = { path = "crates/rm-value", version = "0.1.0" }
+rm-ingest-csv = { path = "crates/rm-ingest-csv", version = "0.1.0" }
+rm-ingest-json = { path = "crates/rm-ingest-json", version = "0.1.0" }
+rm-ingest-ion = { path = "crates/rm-ingest-ion", version = "0.1.0" }
+rm-schema = { path = "crates/rm-schema", version = "0.1.0" }
+rm-identity = { path = "crates/rm-identity", version = "0.1.0" }
+rm-merge = { path = "crates/rm-merge", version = "0.1.0" }
+rm-checks = { path = "crates/rm-checks", version = "0.1.0" }
+rm-necessity = { path = "crates/rm-necessity", version = "0.1.0" }
+rm-policy = { path = "crates/rm-policy", version = "0.1.0" }
+rm-resolution = { path = "crates/rm-resolution", version = "0.1.0" }
+rm-witness = { path = "crates/rm-witness", version = "0.1.0" }
+rm-notary = { path = "crates/rm-notary", version = "0.1.0" }
+rm-patch = { path = "crates/rm-patch", version = "0.1.0" }
+rm-export = { path = "crates/rm-export", version = "0.1.0" }
+rm-workspace = { path = "crates/rm-workspace", version = "0.1.0" }
+rm-triage = { path = "crates/rm-triage", version = "0.1.0" }
+rm-viz = { path = "crates/rm-viz", version = "0.1.0" }
+rm-sample = { path = "crates/rm-sample", version = "0.1.0" }
+rm-app = { path = "crates/rm-app", version = "0.1.0" }
+rm-contract = { path = "crates/rm-contract", version = "0.1.0" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

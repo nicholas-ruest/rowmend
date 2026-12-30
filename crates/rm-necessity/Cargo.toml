@@ -1,0 +1,13 @@
+[package]
+name = "rm-necessity"
+description = "Necessity filter over candidate domains"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rm-value.workspace = true
+rm-merge.workspace = true
+rm-checks.workspace = true
+serde.workspace = true

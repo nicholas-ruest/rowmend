@@ -1,0 +1,15 @@
+[package]
+name = "rm-bench"
+description = "Held-out necessity ablation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rm-value.workspace = true
+rm-identity.workspace = true
+rm-merge.workspace = true
+rm-checks.workspace = true
+rm-necessity.workspace = true
+rm-sample.workspace = true
