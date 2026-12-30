@@ -84,7 +84,7 @@ test('long values compare side by side, fit the screen and return focus', async 
   const compare = page.getByRole('button', { name: 'Compare legacy and new side by side' });
   await compare.click();
   await expect(page.locator('.monaco-diff-editor')).toBeVisible();
-  await expect(page.getByRole('dialog')).toContainText('Compare Name');
+  await expect(page.getByRole('dialog')).toContainText('Compare Name · A-1');
   await page.screenshot({ path: `test-results/${info.project.name}-compare.png` });
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(compare).toBeFocused();

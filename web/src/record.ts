@@ -107,7 +107,7 @@ function conflictRow(record: RecordView, field: FieldView, view: View, actions: 
     isLong(field) &&
       h(
         'button',
-        { type: 'button', class: 'link', 'data-focus': `${id}::compare`, onclick: () => actions.compare(groupLabel, field.left ?? '', field.right ?? '') },
+        { type: 'button', class: 'link', 'data-focus': `${id}::compare`, onclick: () => actions.compare(`${field.label} · ${record.key}`, field.left ?? '', field.right ?? '') },
         'Compare legacy and new side by side',
       ),
     field.merged !== null &&
