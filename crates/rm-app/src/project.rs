@@ -67,7 +67,7 @@ fn describe(e: &Event) -> String {
 }
 
 /// `billing_email` reads as "Billing email"; short vowel-less codes as acronyms.
-fn label(column: &str) -> String {
+pub(crate) fn label(column: &str) -> String {
     let text = column.replace('_', " ");
     if text.len() <= 4 && !text.contains(['a', 'e', 'i', 'o', 'u']) {
         return text.to_uppercase();
@@ -232,15 +232,15 @@ pub(crate) fn view(w: &Workspace) -> View {
         let column = (c.column != PRESENCE).then(|| current.columns[c.column].clone());
         (current.rows[c.row].key.clone(), column)
     });
-    let entries = w.entries();
-    let journal = rm_witness::chain(&entries)
+    let journal = w
+        .session
+        .events()
         .iter()
-        .zip(w.session.events())
         .enumerate()
-        .map(|(index, (r, e))| JournalView {
+        .map(|(index, e)| JournalView {
             index,
             text: describe(e),
-            link: rm_witness::link_hex(r),
+            link: w.ledger.link_hex(index),
         })
         .collect();
     let identical = original.rows.len() - navigator.len();
@@ -254,7 +254,10 @@ pub(crate) fn view(w: &Workspace) -> View {
         checks,
         next,
         journal,
-        root: rm_notary::root(&entries),
+        root: rm_notary::root(&w.entries()),
         report: w.report.clone(),
+        patterns: w.pattern_views(),
+        signoff: w.signoff_view(),
+        activity: w.activity(),
     }
 }

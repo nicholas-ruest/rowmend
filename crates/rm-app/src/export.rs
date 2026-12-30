@@ -49,6 +49,13 @@ impl Workspace {
             .map_err(refuse)
         };
         match kind {
+            "plan" => Ok(self.plan()?.json()),
+            "plan-sql" => Ok(self.plan()?.sql("target_table")),
+            "signoff" => serde_json::to_string_pretty(&serde_json::json!({
+                "state": self.state_digest(),
+                "history": self.signoff.events(),
+            }))
+            .map_err(refuse),
             "csv" => Ok(rm_export::csv(&output)),
             "json" => Ok(rm_export::json(&output)),
             "ion" => rm_export::ion(&output).map_err(refuse),
@@ -85,6 +92,13 @@ impl Workspace {
                 "rowmend-journal.json",
                 "decision journal with inclusion proofs",
             ),
+            (
+                "plan",
+                "rowmend-plan.json",
+                "change plan for the new platform, with rollback",
+            ),
+            ("plan-sql", "rowmend-plan.sql", "the same plan as SQL"),
+            ("signoff", "rowmend-signoff.json", "who submitted and approved"),
         ] {
             files.push((name, role, self.export(kind)?));
         }

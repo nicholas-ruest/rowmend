@@ -1,13 +1,21 @@
 //! Application service: commands in, view out. A refused command changes nothing.
 #![forbid(unsafe_code)]
 
+mod activity;
+mod cutover;
 mod export;
 mod project;
+mod review;
 mod view;
 
-pub use view::{CheckView, Choice, FieldView, JournalView, RecordView, View};
+pub use view::{
+    CheckView, Choice, FieldView, JournalView, PatternView, RecordView, SignoffView, View,
+};
 
 use rm_checks::Check;
+use rm_pattern::PatternBook;
+use rm_signoff::{Signoff, SignoffEvent};
+use rm_witness::{Kind, Ledger};
 use rm_identity::Indexed;
 use rm_merge::merge;
 use rm_resolution::{Address, Event, Session};
@@ -58,6 +66,7 @@ struct Snapshot {
     inputs: Inputs,
     events: Vec<Event>,
     witness: Vec<rm_witness::Link>,
+    signoff: Vec<SignoffEvent>,
 }
 
 /// A refusal, already phrased for the user.
@@ -88,6 +97,10 @@ pub struct Workspace {
     checks: Vec<Check>,
     session: Session,
     report: Vec<String>,
+    patterns: PatternBook,
+    signoff: Signoff,
+    ledger: Ledger,
+    binding: String,
 }
 
 impl Workspace {
@@ -137,6 +150,9 @@ impl Workspace {
             "{} records, {} conflicting cells, {} dropped because one side deleted them unchanged",
             found.records, found.conflicts, found.dropped
         ));
+        report.extend(rm_profile::warnings(&left, &right));
+        let binding = rm_workspace::fingerprint(&inputs).map_err(refuse)?;
+        let patterns = PatternBook::detect(&merged);
         let checks = rm_checks::parse(&inputs.checks, &merged.columns).map_err(refuse)?;
         if checks.is_empty() {
             return Err(Refused("add at least one cutover check".into()));
@@ -149,6 +165,10 @@ impl Workspace {
             base,
             checks,
             report,
+            patterns,
+            signoff: Signoff::default(),
+            ledger: Ledger::record(&binding, &[]).map_err(refuse)?,
+            binding,
         })
     }
 
@@ -158,11 +178,41 @@ impl Workspace {
     }
 
     fn entries(&self) -> Vec<Vec<u8>> {
+        self.witnessed().into_iter().map(|e| e.1).collect()
+    }
+
+    fn witnessed(&self) -> Vec<(Kind, Vec<u8>)> {
         self.session
             .events()
             .iter()
-            .map(|e| serde_json::to_vec(e).unwrap_or_default())
+            .map(|e| {
+                let kind = match e {
+                    Event::Decided { .. } => Kind::Decision,
+                    Event::Reverted { .. } => Kind::Reopening,
+                };
+                (kind, serde_json::to_vec(e).unwrap_or_default())
+            })
             .collect()
+    }
+
+    /// The digest an approval is bound to: inputs plus the whole journal.
+    fn state_digest(&self) -> String {
+        format!("{}:{}", self.binding, rm_notary::root(&self.entries()))
+    }
+
+    /// Installs a new journal: the ledger is rewritten and stale approvals fall.
+    fn commit(&mut self, next: Session) -> Result<(), Refused> {
+        let previous = std::mem::replace(&mut self.session, next);
+        match Ledger::record(&self.binding, &self.witnessed()) {
+            Ok(ledger) => self.ledger = ledger,
+            Err(e) => {
+                self.session = previous;
+                return Err(refuse(e));
+            }
+        }
+        let digest = self.state_digest();
+        self.signoff.observe(&digest);
+        Ok(())
     }
 
     fn probe(&self) -> rm_necessity::Necessity {
@@ -193,7 +243,7 @@ impl Workspace {
             next.revert(&at, "reviewer").map_err(refuse)?;
         }
         next.decide(at, value, "reviewer").map_err(refuse)?;
-        self.session = next;
+        self.commit(next)?;
         Ok(rm_necessity::newly_settled(&before, &self.probe())
             .iter()
             .map(|e| self.checks[e.check].text.clone())
@@ -206,10 +256,9 @@ impl Workspace {
             key: key.to_owned(),
             column: column.map(str::to_owned),
         };
-        self.session
-            .revert(&at, "reviewer")
-            .map(|_| ())
-            .map_err(refuse)
+        let mut next = self.session.clone();
+        next.revert(&at, "reviewer").map_err(refuse)?;
+        self.commit(next)
     }
 
     /// Reopens the most recent decision that is still in force.
@@ -226,7 +275,7 @@ impl Workspace {
                 _ => None,
             })
             .ok_or_else(|| Refused("there is nothing to undo".into()))?;
-        self.session.revert(&at, "reviewer").map_err(refuse)?;
+        self.revert(&at.key, at.column.as_deref())?;
         Ok(at)
     }
 
@@ -242,7 +291,7 @@ impl Workspace {
             };
             next.decide(at, p.value, "rules").map_err(refuse)?;
         }
-        self.session = next;
+        self.commit(next)?;
         Ok(count)
     }
 
@@ -251,7 +300,8 @@ impl Workspace {
         rm_workspace::save(&Snapshot {
             inputs: self.inputs.clone(),
             events: self.session.events().to_vec(),
-            witness: rm_witness::links(&self.entries()),
+            witness: self.ledger.links(),
+            signoff: self.signoff.events().to_vec(),
         })
         .map_err(refuse)
     }
@@ -261,7 +311,11 @@ impl Workspace {
         let s: Snapshot = rm_workspace::load(text).map_err(refuse)?;
         let mut w = Workspace::open(s.inputs)?;
         w.session = Session::replay(w.session.base().clone(), &s.events).map_err(refuse)?;
-        rm_witness::verify_links(&s.witness, &w.entries()).map_err(refuse)?;
+        Ledger::verify(&s.witness, &w.binding, &w.witnessed()).map_err(refuse)?;
+        w.ledger = Ledger::record(&w.binding, &w.witnessed()).map_err(refuse)?;
+        w.signoff = Signoff::replay(&s.signoff).map_err(refuse)?;
+        let digest = w.state_digest();
+        w.signoff.observe(&digest);
         Ok(w)
     }
 
@@ -284,6 +338,11 @@ impl Workspace {
             mapping: rm_sample::MAPPING.into(),
             checks: rm_sample::CHECKS.into(),
         }
+    }
+
+    /// Parse and lint diagnostics for a rule file.
+    pub fn lint_rules(source: &str) -> Vec<rm_policy::Diagnostic> {
+        rm_policy::check(source)
     }
 
     /// Example rule file.

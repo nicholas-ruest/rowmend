@@ -521,6 +521,7 @@ checksum = "9ed9a281f7bc9b7576e61468ba615a66a5c8cfdff42420a70aa82701a3b1e292"
 dependencies = [
  "block-buffer 0.10.4",
  "crypto-common 0.1.7",
+ "subtle",
 ]
 
 [[package]]
@@ -868,6 +869,15 @@ name = "hex"
 version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
+
+[[package]]
+name = "hmac"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6c49c37c09c17a53d937dfbb742eb3a961d65a994e6bcdcf37e7399d0cc8ab5e"
+dependencies = [
+ "digest 0.10.7",
+]
 
 [[package]]
 name = "home"
@@ -1450,6 +1460,7 @@ version = "0.1.0"
 dependencies = [
  "rm-attest",
  "rm-checks",
+ "rm-cutover",
  "rm-export",
  "rm-identity",
  "rm-ingest-csv",
@@ -1459,13 +1470,15 @@ dependencies = [
  "rm-necessity",
  "rm-notary",
  "rm-patch",
+ "rm-pattern",
  "rm-policy",
+ "rm-profile",
  "rm-resolution",
+ "rm-review",
  "rm-sample",
  "rm-schema",
- "rm-triage",
+ "rm-signoff",
  "rm-value",
- "rm-viz",
  "rm-witness",
  "rm-workspace",
  "serde",
@@ -1511,8 +1524,18 @@ name = "rm-contract"
 version = "0.1.0"
 dependencies = [
  "rm-app",
- "rm-viz",
+ "rm-review",
  "ts-rs",
+]
+
+[[package]]
+name = "rm-cutover"
+version = "0.1.0"
+dependencies = [
+ "rm-value",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.27",
 ]
 
 [[package]]
@@ -1601,13 +1624,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "rm-pattern"
+version = "0.1.0"
+dependencies = [
+ "rm-merge",
+ "rm-resolution",
+ "rm-value",
+ "serde",
+ "thiserror 2.0.27",
+]
+
+[[package]]
 name = "rm-policy"
 version = "0.1.0"
 dependencies = [
  "rm-merge",
  "rm-value",
+ "serde",
  "starlark",
  "thiserror 2.0.27",
+]
+
+[[package]]
+name = "rm-profile"
+version = "0.1.0"
+dependencies = [
+ "rm-value",
+ "serde",
 ]
 
 [[package]]
@@ -1618,6 +1661,17 @@ dependencies = [
  "rm-value",
  "serde",
  "thiserror 2.0.27",
+]
+
+[[package]]
+name = "rm-review"
+version = "0.1.0"
+dependencies = [
+ "rm-merge",
+ "rm-necessity",
+ "rm-value",
+ "serde",
+ "ts-rs",
 ]
 
 [[package]]
@@ -1637,13 +1691,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "rm-triage"
+name = "rm-signoff"
 version = "0.1.0"
 dependencies = [
- "rm-merge",
- "rm-necessity",
- "rm-value",
  "serde",
+ "thiserror 2.0.27",
 ]
 
 [[package]]
@@ -1652,18 +1704,6 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "thiserror 2.0.27",
-]
-
-[[package]]
-name = "rm-viz"
-version = "0.1.0"
-dependencies = [
- "rm-checks",
- "rm-merge",
- "rm-necessity",
- "rm-value",
- "serde",
- "ts-rs",
 ]
 
 [[package]]
@@ -1801,7 +1841,9 @@ version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b84645ad8c615c6a39599d8ff12c7f88417dabce77a1a9f8ea2a7ca91eeb430d"
 dependencies = [
+ "hmac",
  "rvm-types",
+ "sha2 0.10.9",
  "spin",
 ]
 

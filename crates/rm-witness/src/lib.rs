@@ -1,28 +1,115 @@
-//! Adapter over `rvm-witness` record sequencing.
+//! The decision ledger, built on `rvm-witness` (ruvnet/rvm).
 //!
-//! Upstream 0.1.1's chain hash covers only the previous hash and the sequence number,
-//! **not** record contents. It therefore detects dropped or reordered records, not edits.
-//! Content binding is added here (SHA-256 prefix in `payload`, re-checked on verify) and
-//! by the Merkle seal in `rm-notary`. Neither is a signature against a hostile author.
+//! Every journal entry becomes one upstream [`WitnessRecord`], appended to an upstream
+//! [`WitnessLog`] with [`WitnessLog::signed_append`]. The log is a fixed ring, so it is
+//! drained in epochs with `checkpoint` / `snapshot_since` before anything is overwritten,
+//! and each epoch is re-verified with `verify_chain_from`.
+//!
+//! What each layer catches: upstream chaining detects dropped or reordered records (its
+//! hash covers sequence numbers, not contents); the record's payload binds the entry text;
+//! the upstream HMAC tag covers payload and action, keyed by the fingerprint of the inputs,
+//! so a journal moved onto different exports fails. The key is derivable by anyone holding
+//! the inputs: this is integrity, **not** authentication (see `rm-attest` for signatures).
 #![forbid(unsafe_code)]
 
-use rvm_types::WitnessRecord;
-use rvm_witness::{compute_chain_hash, verify_chain};
+use rvm_types::{ActionKind, WitnessRecord};
+use rvm_witness::{
+    query_by_action_kind, query_by_time_range, verify_chain_from, HmacWitnessSigner, WitnessLog,
+    WitnessSigner,
+};
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-/// Why a witness chain was rejected.
+/// Records per epoch (the upstream ring size).
+pub const EPOCH: usize = 128;
+
+/// What a journal entry did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// A value was chosen (recorded as a capability grant).
+    Decision,
+    /// A choice was withdrawn (recorded as a revocation).
+    Reopening,
+}
+
+impl Kind {
+    fn action(self) -> u8 {
+        match self {
+            Kind::Decision => ActionKind::CapabilityGrant as u8,
+            Kind::Reopening => ActionKind::CapabilityRevoke as u8,
+        }
+    }
+}
+
+/// Why a stored ledger was rejected.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
-pub enum WitnessError {
+pub enum LedgerError {
+    /// The log could not be drained.
+    #[error("the witness log could not be read back")]
+    Log,
     /// Sequence or link broken.
     #[error("witness chain is broken: {0}")]
     Chain(String),
-    /// Record count or payload disagrees with the journal.
+    /// Record disagrees with the journal entry.
     #[error("witness record {0} does not match the journal")]
     Mismatch(usize),
+    /// Tag does not verify under these inputs.
+    #[error("witness record {0} was not written for these inputs")]
+    Tag(usize),
 }
 
-fn fold(v: u64) -> u32 {
-    ((v >> 32) as u32) ^ (v as u32)
+/// Domain events of the ledger.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LedgerEvent {
+    /// An epoch was drained and verified.
+    EpochSealed {
+        /// First sequence number.
+        first: u64,
+        /// Records in it.
+        records: usize,
+    },
+}
+
+/// The durable part of a record, stored in saved workspaces.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Link {
+    /// Position.
+    pub sequence: u64,
+    /// Action kind.
+    pub action: u8,
+    /// Folded hash of the previous link.
+    pub prev: u32,
+    /// Folded hash of this link.
+    pub hash: u32,
+    /// Content digest prefix.
+    pub payload: u64,
+    /// HMAC tag.
+    pub tag: [u8; 8],
+}
+
+impl Link {
+    fn of(r: &WitnessRecord) -> Link {
+        Link {
+            sequence: r.sequence,
+            action: r.action_kind,
+            prev: r.prev_hash,
+            hash: r.record_hash,
+            payload: u64::from_le_bytes(r.payload),
+            tag: r.aux,
+        }
+    }
+
+    fn record(&self) -> WitnessRecord {
+        let mut r = WitnessRecord::zeroed();
+        r.sequence = self.sequence;
+        r.timestamp_ns = self.sequence;
+        r.action_kind = self.action;
+        r.prev_hash = self.prev;
+        r.record_hash = self.hash;
+        r.payload = self.payload.to_le_bytes();
+        r.aux = self.tag;
+        r
+    }
 }
 
 fn digest(entry: &[u8]) -> u64 {
@@ -30,106 +117,158 @@ fn digest(entry: &[u8]) -> u64 {
     u64::from_le_bytes([h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7]])
 }
 
-/// Builds one record per serialized journal entry.
-pub fn chain(entries: &[Vec<u8>]) -> Vec<WitnessRecord> {
-    let mut prev = 0u64;
-    entries
-        .iter()
-        .enumerate()
-        .map(|(i, e)| {
-            let seq = i as u64;
-            let link = compute_chain_hash(prev, seq);
-            let mut r = WitnessRecord::zeroed();
-            r.sequence = seq;
-            r.prev_hash = fold(prev);
-            r.record_hash = fold(link);
-            r.payload = digest(e).to_le_bytes();
-            prev = link;
-            r
-        })
-        .collect()
+fn signer(binding: &str) -> HmacWitnessSigner {
+    HmacWitnessSigner::new(Sha256::digest(binding.as_bytes()).into())
 }
 
-/// Verifies linkage with upstream, then binds each payload to its entry.
-pub fn verify(records: &[WitnessRecord], entries: &[Vec<u8>]) -> Result<(), WitnessError> {
-    if records.len() != entries.len() {
-        return Err(WitnessError::Mismatch(records.len().min(entries.len())));
-    }
-    if records.is_empty() {
-        return Ok(());
-    }
-    verify_chain(records).map_err(|e| WitnessError::Chain(format!("{e:?}")))?;
-    for (i, (r, e)) in records.iter().zip(entries).enumerate() {
-        if r.payload != digest(e).to_le_bytes() {
-            return Err(WitnessError::Mismatch(i));
+/// An append-only ledger over one journal.
+#[derive(Clone, Debug)]
+pub struct Ledger {
+    records: Vec<WitnessRecord>,
+    /// Upstream `(chain_hash, next_sequence)` before each epoch.
+    anchors: Vec<(u64, u64)>,
+    events: Vec<LedgerEvent>,
+}
+
+impl Ledger {
+    /// Writes `entries` through the upstream log, sealing an epoch at a time.
+    pub fn record(binding: &str, entries: &[(Kind, Vec<u8>)]) -> Result<Ledger, LedgerError> {
+        let log = Box::new(WitnessLog::<EPOCH>::new());
+        let signer = signer(binding);
+        let mut ledger = Ledger {
+            records: Vec::with_capacity(entries.len()),
+            anchors: Vec::new(),
+            events: Vec::new(),
+        };
+        let mut buffer = vec![WitnessRecord::zeroed(); EPOCH];
+        for chunk in entries.chunks(EPOCH) {
+            let from = log.checkpoint();
+            for (kind, entry) in chunk {
+                let mut r = WitnessRecord::zeroed();
+                // Logical time: the journal position.
+                r.timestamp_ns = log.total_emitted();
+                r.action_kind = kind.action();
+                r.payload = digest(entry).to_le_bytes();
+                log.signed_append(r, &signer);
+            }
+            let sealed = log
+                .snapshot_since(from, &mut buffer)
+                .map_err(|_| LedgerError::Log)?;
+            let epoch = &buffer[..sealed.count()];
+            verify_chain_from(epoch, from.chain_hash(), from.next_sequence())
+                .map_err(|e| LedgerError::Chain(format!("{e:?}")))?;
+            ledger.records.extend_from_slice(epoch);
+            ledger.anchors.push((from.chain_hash(), from.next_sequence()));
+            ledger.events.push(LedgerEvent::EpochSealed {
+                first: from.next_sequence(),
+                records: sealed.count(),
+            });
         }
+        Ok(ledger)
     }
-    Ok(())
-}
 
-/// The durable part of a record, stored in saved workspaces.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Link {
-    /// Position.
-    pub sequence: u64,
-    /// Folded hash of the previous link.
-    pub prev: u32,
-    /// Folded hash of this link.
-    pub hash: u32,
-    /// Content digest prefix.
-    pub payload: u64,
-}
+    /// Links to persist.
+    pub fn links(&self) -> Vec<Link> {
+        self.records.iter().map(Link::of).collect()
+    }
 
-/// Links to persist for a journal.
-pub fn links(entries: &[Vec<u8>]) -> Vec<Link> {
-    chain(entries)
-        .iter()
-        .map(|r| Link {
-            sequence: r.sequence,
-            prev: r.prev_hash,
-            hash: r.record_hash,
-            payload: u64::from_le_bytes(r.payload),
-        })
-        .collect()
-}
+    /// Checks stored links against the journal and inputs actually loaded.
+    pub fn verify(
+        stored: &[Link],
+        binding: &str,
+        entries: &[(Kind, Vec<u8>)],
+    ) -> Result<(), LedgerError> {
+        if stored.len() != entries.len() {
+            return Err(LedgerError::Mismatch(stored.len().min(entries.len())));
+        }
+        let expected = Ledger::record(binding, entries)?;
+        let records: Vec<WitnessRecord> = stored.iter().map(Link::record).collect();
+        for (epoch, (hash, first)) in records.chunks(EPOCH).zip(&expected.anchors) {
+            verify_chain_from(epoch, *hash, *first)
+                .map_err(|e| LedgerError::Chain(format!("{e:?}")))?;
+        }
+        let signer = signer(binding);
+        for (i, (r, (kind, entry))) in records.iter().zip(entries).enumerate() {
+            if r.payload != digest(entry).to_le_bytes() || r.action_kind != kind.action() {
+                return Err(LedgerError::Mismatch(i));
+            }
+            if !signer.verify(r) {
+                return Err(LedgerError::Tag(i));
+            }
+        }
+        Ok(())
+    }
 
-/// Verifies stored links against the journal that was actually loaded.
-pub fn verify_links(stored: &[Link], entries: &[Vec<u8>]) -> Result<(), WitnessError> {
-    let records: Vec<WitnessRecord> = stored
-        .iter()
-        .map(|l| {
-            let mut r = WitnessRecord::zeroed();
-            r.sequence = l.sequence;
-            r.prev_hash = l.prev;
-            r.record_hash = l.hash;
-            r.payload = l.payload.to_le_bytes();
-            r
-        })
-        .collect();
-    verify(&records, entries)
-}
+    /// Short chain hash of entry `i` for display.
+    pub fn link_hex(&self, i: usize) -> String {
+        self.records
+            .get(i)
+            .map_or_else(String::new, |r| format!("{:08x}", r.record_hash))
+    }
 
-/// Short hex form of a record link for display.
-pub fn link_hex(r: &WitnessRecord) -> String {
-    format!("{:08x}", r.record_hash)
+    /// How many choices were later withdrawn.
+    pub fn reopenings(&self) -> usize {
+        query_by_action_kind(&self.records, Kind::Reopening.action()).count()
+    }
+
+    /// Entries written at or after journal position `from`, such as since an approval.
+    pub fn written_since(&self, from: usize) -> usize {
+        query_by_time_range(&self.records, from as u64, u64::MAX).count()
+    }
+
+    /// Epoch events.
+    pub fn events(&self) -> &[LedgerEvent] {
+        &self.events
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn entries(n: usize) -> Vec<(Kind, Vec<u8>)> {
+        (0..n)
+            .map(|i| {
+                let kind = if i % 5 == 4 {
+                    Kind::Reopening
+                } else {
+                    Kind::Decision
+                };
+                (kind, format!("entry {i}").into_bytes())
+            })
+            .collect()
+    }
+
     #[test]
-    fn detects_edit_drop_and_reorder() {
-        let e: Vec<Vec<u8>> = vec![b"a".to_vec(), b"b".to_vec(), b"c".to_vec()];
-        let c = chain(&e);
-        assert_eq!(verify(&c, &e), Ok(()));
+    fn long_journals_are_sealed_in_epochs_and_verify() {
+        let e = entries(EPOCH * 2 + 3);
+        let l = Ledger::record("inputs", &e).unwrap();
+        assert_eq!(l.events().len(), 3);
+        assert_eq!(Ledger::verify(&l.links(), "inputs", &e), Ok(()));
+        assert_eq!(l.reopenings(), e.len() / 5);
+        assert_eq!(l.written_since(e.len() - 2), 2);
+    }
+
+    #[test]
+    fn edits_drops_reorders_and_transplants_are_refused() {
+        let e = entries(6);
+        let links = Ledger::record("inputs", &e).unwrap().links();
         let mut edited = e.clone();
-        edited[1] = b"B".to_vec();
-        assert_eq!(verify(&c, &edited), Err(WitnessError::Mismatch(1)));
-        assert!(verify(&c[..2], &e).is_err());
-        assert_eq!(verify_links(&links(&e), &e), Ok(()));
-        assert!(verify_links(&links(&e), &e[..2]).is_err());
-        assert!(verify_links(&links(&e[..2]), &e).is_err());
-        let swapped = [c[1], c[0], c[2]];
-        assert!(matches!(verify(&swapped, &e), Err(WitnessError::Chain(_))));
+        edited[1].1 = b"other".to_vec();
+        assert_eq!(
+            Ledger::verify(&links, "inputs", &edited),
+            Err(LedgerError::Mismatch(1))
+        );
+        assert!(Ledger::verify(&links[..5], "inputs", &e).is_err());
+        let mut swapped = links.clone();
+        swapped.swap(0, 1);
+        assert!(matches!(
+            Ledger::verify(&swapped, "inputs", &e),
+            Err(LedgerError::Chain(_))
+        ));
+        assert_eq!(
+            Ledger::verify(&links, "other inputs", &e),
+            Err(LedgerError::Tag(0))
+        );
     }
 }

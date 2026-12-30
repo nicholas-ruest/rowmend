@@ -118,3 +118,47 @@ fn deciding_reports_the_checks_it_settles() {
     }
     assert_eq!(settled, 2);
 }
+
+#[test]
+fn a_systematic_difference_is_accepted_as_one_step() {
+    let mut w = sample();
+    let pattern = w.view().patterns[0].clone();
+    assert!(pattern.records >= 3, "{pattern:?}");
+    assert!(w.accept_pattern(pattern.id, "base").is_err());
+    let decided = w.accept_pattern(pattern.id, "right").unwrap();
+    assert_eq!(decided, pattern.records);
+    assert_eq!(w.view().patterns[0].undecided, 0);
+    let again = Workspace::restore(&w.save().unwrap()).unwrap();
+    assert_eq!(again.view().root, w.view().root);
+}
+
+#[test]
+fn approval_needs_two_people_and_falls_when_the_data_changes() {
+    let mut w = sample();
+    assert!(w.submit("Ana").is_err());
+    finish(&mut w);
+    w.submit("Ana").unwrap();
+    assert!(w.approve("ana").is_err());
+    w.approve("Bo").unwrap();
+    let restored = Workspace::restore(&w.save().unwrap()).unwrap();
+    assert_eq!(restored.view().signoff.state, "approved");
+    w.undo().unwrap();
+    assert_eq!(w.view().signoff.state, "stale");
+}
+
+#[test]
+fn the_plan_preflights_cleanly_until_the_target_drifts() {
+    let mut w = sample();
+    finish(&mut w);
+    let fresh = Workspace::sample_inputs().right.text;
+    assert!(w
+        .preflight(Format::Json, fresh.clone())
+        .unwrap()
+        .starts_with("Preflight clean"));
+    let moved = fresh.replace("\"status\":\"cancelled\"", "\"status\":\"paused\"")
+        .replace("\"mrr\":560", "\"mrr\":1");
+    let report = w.preflight(Format::Json, moved).unwrap();
+    assert!(report.contains("drifted"), "{report}");
+    assert!(w.export("plan-sql").unwrap().contains("COMMIT;"));
+    assert!(w.preflight(Format::Json, "[".into()).is_err());
+}

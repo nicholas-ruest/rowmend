@@ -75,6 +75,32 @@ pub struct JournalView {
     pub link: String,
 }
 
+/// A systematic difference that can be settled at once.
+#[derive(Clone, Debug, Serialize, ts_rs::TS)]
+pub struct PatternView {
+    /// Identifier for the accept command.
+    pub id: usize,
+    /// Human column label.
+    pub label: String,
+    /// Relation in words.
+    pub relation: String,
+    /// Records it covers.
+    pub records: usize,
+    /// Of those, still undecided.
+    pub undecided: usize,
+    /// One member as `legacy → new`.
+    pub example: String,
+}
+
+/// Sign-off standing.
+#[derive(Clone, Debug, Serialize, ts_rs::TS)]
+pub struct SignoffView {
+    /// `locked`, `open`, `submitted`, `approved` or `stale`.
+    pub state: String,
+    /// One sentence.
+    pub detail: String,
+}
+
 /// Everything the editor draws.
 #[derive(Clone, Debug, Serialize, ts_rs::TS)]
 pub struct View {
@@ -100,4 +126,10 @@ pub struct View {
     pub root: String,
     /// What ingestion, alignment, identity and merge did, in words.
     pub report: Vec<String>,
+    /// Systematic differences.
+    pub patterns: Vec<PatternView>,
+    /// Approval standing.
+    pub signoff: SignoffView,
+    /// Domain events of this session, in words.
+    pub activity: Vec<String>,
 }

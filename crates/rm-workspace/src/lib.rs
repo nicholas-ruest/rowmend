@@ -5,7 +5,7 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 /// Current format version.
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 /// Largest accepted snapshot.
 pub const MAX_SNAPSHOT: usize = 48_000_000;
 
@@ -39,6 +39,14 @@ fn hex(data: &[u8]) -> String {
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect()
+}
+
+/// Content fingerprint of a serializable value, used to bind journals and approvals to
+/// the exact inputs they were made from.
+pub fn fingerprint<T: Serialize>(value: &T) -> Result<String, WorkspaceError> {
+    serde_json::to_vec(value)
+        .map(|b| hex(&b))
+        .map_err(|_| WorkspaceError::Format)
 }
 
 /// Wraps a serializable body.
@@ -84,7 +92,7 @@ mod tests {
             Err(WorkspaceError::Digest)
         );
         assert_eq!(
-            load::<Vec<u8>>(&s.replace("\"rowmend\":2", "\"rowmend\":9")),
+            load::<Vec<u8>>(&s.replace("\"rowmend\":3", "\"rowmend\":9")),
             Err(WorkspaceError::Version(9))
         );
         assert_eq!(load::<Vec<u8>>("{}"), Err(WorkspaceError::Format));

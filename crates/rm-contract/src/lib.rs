@@ -1,7 +1,7 @@
 //! Generates the TypeScript view types from the Rust declarations, so drift fails a test.
 #![forbid(unsafe_code)]
 
-use rm_app::{CheckView, Choice, FieldView, JournalView, RecordView, View};
+use rm_app::{CheckView, Choice, FieldView, JournalView, PatternView, RecordView, SignoffView, View};
 use rm_review::{NavItem, Stitch};
 use ts_rs::TS;
 
@@ -15,6 +15,8 @@ pub fn typescript() -> String {
         RecordView::decl(),
         CheckView::decl(),
         JournalView::decl(),
+        PatternView::decl(),
+        SignoffView::decl(),
         View::decl(),
     ];
     let body: Vec<String> = decls.iter().map(|d| format!("export {d}")).collect();

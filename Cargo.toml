@@ -15,7 +15,7 @@ sha2 = "0.10"
 thiserror = "2"
 starlark = "=0.14.3"
 ion-rs = "=1.4.0"
-rvm-witness = { version = "=0.1.1", default-features = false }
+rvm-witness = { version = "=0.1.1", default-features = false, features = ["crypto-sha256"] }
 rvm-types = "=0.1.1"
 rucelium-notary = { path = "vendor/RuCelium/crates/rucelium-notary", version = "0.1.0" }
 ruflo-kernel = { path = "vendor/metaharness/crates/kernel", version = "0.1.0" }

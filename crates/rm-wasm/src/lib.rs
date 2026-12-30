@@ -1,7 +1,7 @@
 //! Browser adapter: thin JSON transport over the Rust application service.
 #![forbid(unsafe_code)]
 
-use rm_app::{Inputs, Workspace};
+use rm_app::{Format, Inputs, Workspace};
 use wasm_bindgen::prelude::*;
 
 fn js(e: impl std::fmt::Display) -> JsError {
@@ -61,6 +61,33 @@ impl App {
     /// Apply Starlark rules.
     pub fn apply_rules(&mut self, source: &str) -> Result<usize, JsError> {
         self.inner.apply_rules(source).map_err(js)
+    }
+
+    /// Decide every undecided member of a systematic difference.
+    pub fn accept_pattern(&mut self, id: usize, side: &str) -> Result<usize, JsError> {
+        self.inner.accept_pattern(id, side).map_err(js)
+    }
+
+    /// Submit the settled state for approval.
+    pub fn submit(&mut self, name: &str) -> Result<(), JsError> {
+        self.inner.submit(name).map_err(js)
+    }
+
+    /// Approve as a second person.
+    pub fn approve(&mut self, name: &str) -> Result<(), JsError> {
+        self.inner.approve(name).map_err(js)
+    }
+
+    /// Check a fresh target export against the change plan.
+    pub fn preflight(&self, format: &str, text: String) -> Result<String, JsError> {
+        let format: Format =
+            serde_json::from_value(serde_json::Value::String(format.to_owned())).map_err(js)?;
+        self.inner.preflight(format, text).map_err(js)
+    }
+
+    /// Lint a rule file without running it; JSON diagnostics.
+    pub fn lint_rules(source: &str) -> Result<String, JsError> {
+        serde_json::to_string(&Workspace::lint_rules(source)).map_err(js)
     }
 
     /// Export text.
