@@ -3,7 +3,7 @@
 use serde::Serialize;
 
 /// One export's candidate for a field.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, ts_rs::TS)]
 pub struct Choice {
     /// Position in the candidate domain.
     pub index: usize,
@@ -14,7 +14,7 @@ pub struct Choice {
 }
 
 /// One row of the paired diff.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, ts_rs::TS)]
 pub struct FieldView {
     /// Column, or `null` for row existence.
     pub column: Option<String>,
@@ -41,7 +41,7 @@ pub struct FieldView {
 }
 
 /// One record with every field.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, ts_rs::TS)]
 pub struct RecordView {
     /// Row key.
     pub key: String,
@@ -52,7 +52,7 @@ pub struct RecordView {
 }
 
 /// One cutover check.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, ts_rs::TS)]
 pub struct CheckView {
     /// Source text.
     pub text: String,
@@ -65,7 +65,7 @@ pub struct CheckView {
 }
 
 /// One journal line.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, ts_rs::TS)]
 pub struct JournalView {
     /// Position.
     pub index: usize,
@@ -76,7 +76,7 @@ pub struct JournalView {
 }
 
 /// Everything the editor draws.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, ts_rs::TS)]
 pub struct View {
     /// Differing records, needed first.
     pub navigator: Vec<rm_viz::NavItem>,

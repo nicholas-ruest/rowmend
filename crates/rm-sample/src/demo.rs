@@ -48,7 +48,7 @@ pub const RIGHT_JSON: &str = r#"[
 {"account":"AC-1009","company":"Stoat and Finch Legal","plan":"Team","status":"active","mrr":440,"seats":11,"region":"East","billing_email":"ledger@stoatfinch.example"},
 {"account":"AC-1010","company":"Orchard Signal","plan":"Starter","status":"active","mrr":60,"seats":2,"region":"North","billing_email":"ops@orchardsignal.example"},
 {"account":"AC-1011","company":"Blue Hollow Energy","plan":"Enterprise","status":"active","mrr":4350,"seats":112,"region":"West","billing_email":"invoices@bluehollow.example"},
-{"account":"AC-1012","company":"Teasel Foods","plan":"Team","status":"cancelled","mrr":0,"seats":6,"region":"East","billing_email":"finance@teasel.example"}
+{"account":"AC-1012","company":"Teasel Foods","plan":"Team","status":"active","mrr":180,"seats":6,"region":"East","billing_email":"finance@teasel.example"}
 ]"#;
 
 /// Column alignment for the legacy export.

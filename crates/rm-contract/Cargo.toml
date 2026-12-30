@@ -7,6 +7,6 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+ts-rs.workspace = true
 rm-app.workspace = true
 rm-viz.workspace = true
-serde_json.workspace = true

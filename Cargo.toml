@@ -19,6 +19,7 @@ rvm-witness = { version = "=0.1.1", default-features = false }
 rvm-types = "=0.1.1"
 rucelium-notary = { git = "https://github.com/ruvnet/RuCelium", rev = "da9794bfb9f264862677a9240ee47fd66ab854c6", version = "0.1.0" }
 wasm-bindgen = "0.2"
+ts-rs = "11"
 getrandom = { version = "0.4", features = ["wasm_js"] }
 rm-value = { path = "crates/rm-value", version = "0.1.0" }
 rm-ingest-csv = { path = "crates/rm-ingest-csv", version = "0.1.0" }
