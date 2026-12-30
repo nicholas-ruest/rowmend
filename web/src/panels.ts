@@ -49,7 +49,7 @@ export function navigator(view: View, current: string, filter: string, select: (
       ),
     );
   const group = (label: string, list: NavItem[]) =>
-    list.length > 0 && h('div', {}, h('h3', {}, label), h('ul', {}, ...list.map(entry)));
+    list.length > 0 && h('div', {}, h('h2', {}, label), h('ul', {}, ...list.map(entry)));
   return h(
     'div',
     { class: 'navlist' },

@@ -44,7 +44,7 @@ header nav { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
 main { display: grid; grid-template-columns: 250px minmax(0, 1fr); align-items: start; }
 .navigator { border-right: 1px solid var(--line); padding: 12px; align-self: stretch; }
 .navigator input { width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; background: var(--sheet); font-size: var(--t2); }
-.navlist h3 { font-size: var(--t2); margin: 16px 4px 4px; color: var(--muted); font-weight: 600; }
+.navlist h2 { font-size: var(--t2); margin: 16px 4px 4px; color: var(--muted); font-weight: 600; }
 .nav-item { display: grid; grid-template-columns: 1fr auto; text-align: left; width: 100%; border-color: transparent; background: none; gap: 0 8px; padding: 7px 8px; }
 .nav-item[aria-current="true"] { background: var(--accent-soft); border-color: var(--accent); }
 .nav-item .name { font-weight: 600; }
