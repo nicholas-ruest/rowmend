@@ -22,6 +22,8 @@ It is for the person who owns a system cutover: billing, CRM or account data exp
 | [ruvnet/RuCelium](https://github.com/ruvnet/RuCelium) (`rucelium-notary`) | ruvnet | MIT | 0.1.0 @ `da9794bfb9f2` | Merkle receipt per decision; `crates/rm-notary` | entry proves inclusion / altered entry fails | no per-decision inclusion proof |
 | [ruvnet/metaharness](https://github.com/ruvnet/metaharness) (`ruflo-kernel`) | ruvnet | MIT | 0.1.0 @ `206c837c1470` | Ed25519 signed cutover receipt; `crates/rm-attest` | genuine file verifies / altered file or receipt refused | no signed receipt |
 
+Monaco 0.58.0 ships a DOMPurify release with published advisories, so `web/package.json` overrides it to 3.5.2; the production dependency audit then reports no findings.
+
 `rvm-witness` chains only sequence and previous hash, so Rowmend binds each entry's contents with its own SHA-256. RuCelium and metaharness sources are vendored unchanged ([ADR 29](docs/adr/0029-vendored-upstreams.md)).
 
 ## How it works
@@ -70,7 +72,7 @@ The necessity filter adapts [Farsight (arXiv 2612.38503 v1, 23 December 2026)](h
 Zero answer mismatches. This measures decision counts on synthetic data, not human time.
 
 ## Language inventory
-Non-blank lines, `bash scripts/inventory.sh`: Rust 4115 (1008 test), hand-written TypeScript presentation 825, generated TypeScript 161, TypeScript tests 208, hand-written runtime JavaScript 0, CSS 148. All merge, check, rule, journal and receipt logic is Rust.
+Non-blank lines, `bash scripts/inventory.sh`: Rust 4954 (1766 test), hand-written TypeScript presentation 831, generated TypeScript 161, TypeScript tests 208, hand-written runtime JavaScript 0, CSS 148. All merge, check, rule, journal and receipt logic is Rust.
 
 ## Privacy and security
 No server, telemetry or network calls after load. Exports stay in memory; saving writes to this browser's storage, including a signing key. Inputs are size-bounded and rendered as text. Rules have no file, network or clock access and have execution limits.

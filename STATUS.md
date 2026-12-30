@@ -17,3 +17,10 @@ Shortfall: no direct customer interview or issue asking for this tool; demand ev
 - Core guidance read (unscreened; deduplicated). Applied: held-out cases separate from development seeds; no persisted evaluator state; production-only npm audit; evidence bound to exact head SHA; no union merges.
 - Prior UIs reviewed: keepset and oracle-kiln screenshots. Both lead with an oversized hero and summary cards. Rowmend opens directly into the editor instead.
 - Crates written and tested so far: value, csv, json, ion, schema, identity, merge, checks, necessity (exhaustive soundness test over 399 random datasets).
+
+## Release gates made fail-closed (2026-12-29, late evening)
+- `scripts/gates.py` replaces the inventory script that could be ignored; CI no longer has `|| true`; Pages deploys only after validation passes.
+- Independent test writer: 9 of 11 acceptance tests passed; 2 real defects (refused decision change could revert the old decision; a saveable workspace could be unrestorable). Both fixed; 11/11 pass.
+- Production dependency audit found DOMPurify advisories via Monaco 0.58.0; overridden to 3.5.2; audit now clean.
+- `bash scripts/validate.sh`: every step passes, including held-out benchmark, packaging, RustSec (allowed maintenance warnings only) and 14 browser tests. It exits 1 on the independent review gate, which is still pending.
+- The disk filled up once (shared by the five builds); only this slot's scratch copies were removed.
