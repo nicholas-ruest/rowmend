@@ -3,7 +3,8 @@ import { h, download } from './dom';
 import { Engine, type Outcome } from './engine';
 import { checkList, importReport, journal, navigator, progress, progressLine } from './panels';
 import { fieldId, recordDiff } from './record';
-import { exportDialog, importDialog, rulesDialog, verifyDialog } from './dialogs';
+import { exportDialog, compareDialog, importDialog, preflightDialog, rulesDialog, verifyDialog } from './dialogs';
+import { patternList, signoffPanel, type ReviewActions } from './review';
 
 const root = document.querySelector<HTMLDivElement>('#app') as HTMLDivElement;
 
@@ -17,6 +18,9 @@ async function main(): Promise<void> {
   let showSame = false;
   let listOpen = false;
   let menuOpen = false;
+  let signer = '';
+  // Which side panels the reviewer opened; survives re-rendering.
+  const opened = new Map<string, boolean>();
 
   const announce = h('p', { class: 'sr', 'aria-live': 'polite' });
   document.body.append(announce);
@@ -66,6 +70,9 @@ async function main(): Promise<void> {
     refresh();
   };
   const actions = {
+    compare(title: string, legacy: string, fresh: string) {
+      void compareDialog(title, legacy, fresh);
+    },
     decide(key: string, column: string | null, choice: number) {
       const result = engine.decide(key, column, choice);
       report(result, result.settled.length ? `Decision recorded. Now settled: ${result.settled.join('; ')}` : 'Decision recorded.');
@@ -74,6 +81,21 @@ async function main(): Promise<void> {
     revert(key: string, column: string | null) {
       report(engine.revert(key, column), 'Conflict reopened.');
       refresh(`${fieldId(key, column)}::right`);
+    },
+  };
+  const review: ReviewActions = {
+    accept(pattern, side) {
+      report(engine.acceptPattern(pattern.id, side), `Decided ${pattern.undecided} ${pattern.label} conflicts together. Reopen any of them individually.`);
+      refresh();
+    },
+    submit(name) {
+      report(engine.submit(name), 'Submitted for approval.');
+      signer = '';
+      refresh();
+    },
+    approve(name) {
+      report(engine.approve(name), 'Approved.');
+      refresh();
     },
   };
   const after = (text: string) => {
@@ -135,6 +157,14 @@ async function main(): Promise<void> {
       },
     });
     const wide = window.matchMedia('(min-width: 1100px)').matches;
+    const panel = (part: string, title: string, open: boolean, body: Node) =>
+      h(
+        'details',
+        { open: opened.get(part) ?? open, 'data-part': part, ontoggle: (e: Event) => opened.set(part, (e.target as HTMLDetailsElement).open) },
+        h('summary', {}, title),
+        body,
+      );
+    const waiting = view.patterns.filter((p) => p.undecided > 0).length;
     root.replaceChildren(
       h(
         'header',
@@ -172,6 +202,7 @@ async function main(): Promise<void> {
               item('Restore workspace', 'restore', restoreFile),
               Engine.unreadable() !== null &&
                 item('Download unreadable saved work', 'unreadable', () => download('rowmend-unreadable.json', Engine.unreadable() ?? '')),
+              item('Preflight a fresh export', 'preflight', () => preflightDialog(engine)),
               item('Verify a receipt', 'verify', verifyDialog),
               item('Reset sample', 'reset', () => {
                 const result = engine.reset();
@@ -217,10 +248,17 @@ async function main(): Promise<void> {
         h(
           'aside',
           { class: 'side', 'aria-label': 'Cutover checks and history' },
-          h('details', { open: wide, 'data-part': 'checks' }, h('summary', {}, `Cutover checks: ${settled} of ${view.checks.length} settled`), checkList(view)),
-          h('details', { 'data-part': 'report' }, h('summary', {}, 'What the import did'), importReport(view)),
-          h('details', { 'data-part': 'journal' }, h('summary', {}, `Decision history (${view.journal.length})`), journal(view),
-            h('p', { class: 'root' }, 'Journal root ', h('code', {}, view.root.slice(0, 16)))),
+          view.patterns.length > 0 && panel('patterns', `Systematic differences (${waiting} open)`, wide, patternList(view, review)),
+          panel('checks', `Cutover checks: ${settled} of ${view.checks.length} settled`, wide, checkList(view)),
+          panel('signoff', `Sign-off: ${view.signoff.state}`, view.signoff.state !== 'locked', signoffPanel(view, signer, (v) => (signer = v), review)),
+          panel('report', 'What the import did', false, importReport(view)),
+          panel(
+            'journal',
+            `Decision history (${view.journal.length})`,
+            false,
+            h('div', {}, journal(view), h('ul', { class: 'report' }, ...view.activity.map((line) => h('li', {}, line))),
+              h('p', { class: 'root' }, 'Journal root ', h('code', {}, view.root.slice(0, 16)))),
+          ),
         ),
       ),
       h(

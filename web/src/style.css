@@ -167,3 +167,10 @@ input[type="file"] { max-width: 100%; font-size: var(--t2); }
 }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+
+.patterns li, .signoff { padding: 8px 0 10px; border-top: 1px solid var(--line); font-size: var(--t2); overflow-wrap: anywhere; }
+.patterns .row { margin: 8px 0 0; }
+.signoff p { margin-bottom: 8px; }
+.signoff.approved p:first-child { color: var(--ok); font-weight: 650; }
+.signoff.stale p:first-child { color: var(--need); font-weight: 650; }
+.code.compare { height: 180px; }

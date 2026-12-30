@@ -114,6 +114,40 @@ text: string,
  * Witness link.
  */
 link: string, };
+export type PatternView = { 
+/**
+ * Identifier for the accept command.
+ */
+id: number, 
+/**
+ * Human column label.
+ */
+label: string, 
+/**
+ * Relation in words.
+ */
+relation: string, 
+/**
+ * Records it covers.
+ */
+records: number, 
+/**
+ * Of those, still undecided.
+ */
+undecided: number, 
+/**
+ * One member as `legacy → new`.
+ */
+example: string, };
+export type SignoffView = { 
+/**
+ * `locked`, `open`, `submitted`, `approved` or `stale`.
+ */
+state: string, 
+/**
+ * One sentence.
+ */
+detail: string, };
 export type View = { 
 /**
  * Differing records, needed first.
@@ -158,4 +192,16 @@ root: string,
 /**
  * What ingestion, alignment, identity and merge did, in words.
  */
-report: Array<string>, };
+report: Array<string>, 
+/**
+ * Systematic differences.
+ */
+patterns: Array<PatternView>, 
+/**
+ * Approval standing.
+ */
+signoff: SignoffView, 
+/**
+ * Domain events of this session, in words.
+ */
+activity: Array<string>, };

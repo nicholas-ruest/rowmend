@@ -4,7 +4,10 @@ import { h } from './dom';
 export interface Actions {
   decide(key: string, column: string | null, choice: number): void;
   revert(key: string, column: string | null): void;
+  compare(title: string, legacy: string, fresh: string): void;
 }
+
+const isLong = (f: FieldView): boolean => Math.max(f.left?.length ?? 0, f.right?.length ?? 0) > 20;
 
 export const SIDES = [
   ['left', 'Legacy'],
@@ -101,6 +104,12 @@ function conflictRow(record: RecordView, field: FieldView, view: View, actions: 
         ),
     ),
     group,
+    isLong(field) &&
+      h(
+        'button',
+        { type: 'button', class: 'link', 'data-focus': `${id}::compare`, onclick: () => actions.compare(groupLabel, field.left ?? '', field.right ?? '') },
+        'Compare legacy and new side by side',
+      ),
     field.merged !== null &&
       h('p', { class: 'after' }, 'After merge: ', h('strong', {}, field.column === null ? (field.merged === 'true' ? 'record kept' : 'record dropped') : field.merged || 'empty')),
     checks.length > 0 && h('p', { class: 'affects' }, 'Affects ', h('code', {}, checks.join('  ·  '))),

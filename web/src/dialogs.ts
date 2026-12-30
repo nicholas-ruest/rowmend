@@ -94,6 +94,7 @@ export function importDialog(engine: Engine, done: (message: string) => void): v
 }
 
 export async function rulesDialog(engine: Engine, done: (message: string) => void): Promise<void> {
+  const columns = engine.view().records[0]?.fields.map((f) => f.column).filter((c): c is string => c !== null) ?? [];
   const { editor } = await import('./monaco');
   const host = h('div', { class: 'code' });
   const error = h('p', { class: 'error', role: 'alert' });
@@ -124,7 +125,7 @@ export async function rulesDialog(engine: Engine, done: (message: string) => voi
         },
       }, 'Apply rules')),
   );
-  const instance = editor(host, Engine.sampleRules(), (value) => (code = value));
+  const instance = editor(host, Engine.sampleRules(), columns, (value) => (code = value));
   code = instance.value;
   node.addEventListener('close', instance.dispose);
 }
@@ -156,6 +157,9 @@ export function exportDialog(engine: Engine, needed: number): void {
       button('Reverse patch to legacy', 'reverse-left', 'rowmend-reverse-legacy.json'),
       button('Reverse patch to new platform', 'reverse-right', 'rowmend-reverse-new.json'),
       button('Decision journal with inclusion proofs', 'journal', 'rowmend-journal.json'),
+      button('Change plan for the new platform (JSON)', 'plan', 'rowmend-plan.json'),
+      button('Change plan as SQL', 'plan-sql', 'rowmend-plan.sql'),
+      button('Sign-off record', 'signoff', 'rowmend-signoff.json'),
       h('button', {
         type: 'button',
         onclick: () => {
@@ -169,6 +173,39 @@ export function exportDialog(engine: Engine, needed: number): void {
         },
       }, 'Signed receipt for all of the above')),
     error,
+  );
+}
+
+export function preflightDialog(engine: Engine): void {
+  const verdict = h('p', { class: 'verdict-line', role: 'status' });
+  const format = h('select', { id: 'fresh-format', 'aria-label': 'Fresh export format' },
+    ...['json', 'csv', 'ion'].map((f) => h('option', { value: f }, f.toUpperCase())));
+  const text = h('textarea', { id: 'fresh', rows: 8, spellcheck: 'false' });
+  text.value = (JSON.parse(Engine.sampleInputs()) as Inputs).right.text;
+  const file = h('input', {
+    type: 'file', accept: '.csv,.json,.ion', 'aria-label': 'Fresh export file',
+    onchange: () => {
+      const chosen = file.files?.[0];
+      if (!chosen || chosen.size > 2_000_000) return;
+      format.value = formatOf(chosen.name);
+      void chosen.text().then((t) => (text.value = t));
+    },
+  });
+  dialog(
+    'Preflight a fresh export',
+    h('p', { class: 'hint' }, 'Paste a new export of the target platform, taken just before cutover. Every planned change is checked against what the target holds now.'),
+    h('div', { class: 'row' }, format, file),
+    h('label', { for: 'fresh' }, 'Fresh target export', text),
+    verdict,
+    h('div', { class: 'actions' },
+      h('button', {
+        type: 'button', class: 'primary',
+        onclick: () => {
+          const result = engine.preflight(format.value, text.value);
+          verdict.textContent = result.ok ? result.text : result.message;
+          verdict.className = result.ok && result.text.startsWith('Preflight clean') ? 'verdict-line ok' : 'verdict-line error';
+        },
+      }, 'Run preflight')),
   );
 }
 
@@ -201,4 +238,15 @@ export function verifyDialog(): void {
         },
       }, 'Verify')),
   );
+}
+
+export async function compareDialog(title: string, legacy: string, fresh: string): Promise<void> {
+  const { difference } = await import('./monaco');
+  const host = h('div', { class: 'code compare' });
+  const node = dialog(
+    `Compare ${title}`,
+    h('p', { class: 'hint' }, 'Legacy on one side, new platform on the other; changed characters are highlighted.'),
+    host,
+  );
+  node.addEventListener('close', difference(host, legacy, fresh));
 }

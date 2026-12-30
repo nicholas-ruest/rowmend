@@ -8,6 +8,8 @@ const KEY_STORE = 'rowmend.signing-seed.v1';
 const UNREADABLE = 'rowmend.workspace.unreadable';
 const RULES_LIMIT_MS = 4000;
 
+export interface Diagnostic { line: number; column: number; end_line: number; end_column: number; message: string; error: boolean }
+
 export type Outcome = { ok: true } | { ok: false; message: string };
 
 /** Thin transport to the Rust application service, with durable local state. */
@@ -110,6 +112,23 @@ export class Engine {
     if (!result.ok) return { ...result, count: 0 };
     if (this.app.save() !== job.saved) return { ok: false, message: 'the workspace changed while the rules ran', count: 0 };
     return { ...this.restore(result.saved), count: result.count };
+  }
+  acceptPattern(id: number, side: 'left' | 'right'): Outcome {
+    return this.run(() => this.app.accept_pattern(id, side));
+  }
+  submit(name: string): Outcome {
+    return this.run(() => this.app.submit(name));
+  }
+  approve(name: string): Outcome {
+    return this.run(() => this.app.approve(name));
+  }
+  preflight(format: string, text: string): Outcome & { text: string } {
+    let report = '';
+    const outcome = this.run(() => (report = this.app.preflight(format, text)), false);
+    return { ...outcome, text: report };
+  }
+  static lintRules(source: string): Diagnostic[] {
+    return JSON.parse(App.lint_rules(source)) as Diagnostic[];
   }
   open(inputsJson: string): Outcome {
     return this.run(() => this.app.open(inputsJson));

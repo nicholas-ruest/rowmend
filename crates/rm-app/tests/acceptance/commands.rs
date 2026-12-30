@@ -20,6 +20,7 @@ fn screen(w: &Workspace) -> String {
     let mut v = w.view();
     v.journal.clear();
     v.root.clear();
+    v.activity.clear(); // summarizes the append-only history, like the journal
     serde_json::to_string(&v).unwrap()
 }
 
