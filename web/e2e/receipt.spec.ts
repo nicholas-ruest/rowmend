@@ -9,6 +9,7 @@ async function files(page: Page, name: string) {
 test('a signed receipt accepts the exported file and rejects an edited one', async ({ page }) => {
   await page.goto('./');
   const next = page.getByRole('button', { name: 'Next decision' });
+  await expect(next).toBeVisible();
   while (await next.isVisible()) {
     await next.click();
     await page.locator('[role="radio"]:focus').press('2');
@@ -23,7 +24,7 @@ test('a signed receipt accepts the exported file and rejects an edited one', asy
   await page.getByRole('button', { name: 'Close' }).click();
   await files(page, 'Verify a receipt');
   const payload = (name: string, buffer: Buffer) => ({ name, mimeType: 'text/plain', buffer });
-  await page.getByLabel('Receipt').setInputFiles(payload('r.json', receipt));
+  await page.getByLabel('Receipt', { exact: true }).setInputFiles(payload('r.json', receipt));
   await page.getByLabel('File to check').setInputFiles(payload('m.csv', csv));
   await page.getByRole('button', { name: 'Verify', exact: true }).click();
   await expect(page.locator('.verdict-line')).toContainText('rowmend-merged.csv matches');

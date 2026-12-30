@@ -74,7 +74,7 @@ export function checkList(view: View): HTMLElement {
         'li',
         { class: check.settled ? 'settled' : 'open' },
         h('code', {}, check.text),
-        h('p', { class: 'status' }, check.settled ? 'One possible answer' : `${check.needed} conflicts can still change it`),
+        h('p', { class: 'status' }, check.settled ? 'One possible answer' : `${check.needed} ${check.needed === 1 ? 'conflict' : 'conflicts'} can still change it`),
         check.settled &&
           h(
             'table',
