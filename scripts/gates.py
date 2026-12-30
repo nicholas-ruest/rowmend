@@ -14,7 +14,8 @@ def text(p):
 
 crates = sorted(p for p in (ROOT / "crates").iterdir() if (p / "Cargo.toml").exists())
 tested = [c for c in crates if any("#[test]" in f.read_text() for f in c.rglob("*.rs"))]
-need(len(crates) >= 20, f"crates {len(crates)} < 20")
+production = [c for c in crates if c.name not in ("rm-bench", "rm-contract", "rm-sample")]
+need(len(production) >= 20, f"production crates {len(production)} < 20")
 need(len(tested) == len(crates), f"crates without tests: {sorted(c.name for c in set(crates) - set(tested))}")
 
 adrs = sorted((ROOT / "docs/adr").glob("[0-9]*.md"))
@@ -49,7 +50,7 @@ for repo in ("facebook/starlark-rust", "amazon-ion/ion-rust", "microsoft/monaco-
 need(text("LICENSE").startswith("MIT License"), "LICENSE is not MIT")
 
 review = text("docs/review.md")
-for key in ("CRATES", "CONTEXTS", "ADRS", "INTEGRATIONS"):
+for key in ("CRATES", "CONTEXTS", "ADRS", "INTEGRATIONS", "CONCEPT"):
     need(f"VERDICT {key}: PASS" in review, f"independent review has not passed {key}")
 
 print(json.dumps({"crates": len(crates), "tested_crates": len(tested), "adrs": len(adrs), "contexts": contexts,
