@@ -1,0 +1,152 @@
+import { Engine } from './engine';
+import { h, download } from './dom';
+
+interface Source { format: string; text: string }
+interface Inputs { left: Source; right: Source; base: Source | null; key: string; mapping: string; checks: string }
+
+function dialog(title: string, ...body: Node[]): HTMLDialogElement {
+  const node = h(
+    'dialog',
+    { 'aria-label': title },
+    h('div', { class: 'dhead' }, h('h2', {}, title), h('button', { type: 'button', class: 'link', onclick: () => node.close() }, 'Close')),
+    ...body,
+  );
+  const opener = document.activeElement as HTMLElement | null;
+  node.addEventListener('close', () => {
+    node.remove();
+    const id = opener?.dataset['focus'];
+    if (id) document.querySelector<HTMLElement>(`[data-focus="${CSS.escape(id)}"]`)?.focus();
+  });
+  document.body.append(node);
+  node.showModal();
+  return node;
+}
+
+const formatOf = (name: string): string => (name.endsWith('.json') ? 'json' : name.endsWith('.ion') ? 'ion' : 'csv');
+
+export function importDialog(engine: Engine, done: (message: string) => void): void {
+  const sample = JSON.parse(Engine.sampleInputs()) as Inputs;
+  const error = h('p', { class: 'error', role: 'alert' });
+  const source = (id: string, label: string, value: Source | null) => {
+    const format = h('select', { id: `${id}-format`, 'aria-label': `${label} format` },
+      ...['csv', 'json', 'ion'].map((f) => h('option', { value: f }, f.toUpperCase())));
+    format.value = value?.format ?? 'csv';
+    const text = h('textarea', { id, rows: 5, spellcheck: 'false' });
+    text.value = value?.text ?? '';
+    const file = h('input', {
+      type: 'file', accept: '.csv,.json,.ion', 'aria-label': `${label} file`,
+      onchange: () => {
+        const chosen = file.files?.[0];
+        if (!chosen) return;
+        if (chosen.size > 2_000_000) {
+          error.textContent = `${label}: files are limited to 2 MB.`;
+          return;
+        }
+        format.value = formatOf(chosen.name);
+        void chosen.text().then((t) => (text.value = t));
+      },
+    });
+    return {
+      node: h('fieldset', {}, h('legend', {}, label), h('div', { class: 'row' }, format, file), text),
+      read: (): Source | null => (text.value.trim() ? { format: format.value, text: text.value } : null),
+    };
+  };
+  const left = source('left', 'Legacy export', sample.left);
+  const right = source('right', 'New platform export', sample.right);
+  const base = source('base', 'Snapshot before the split (optional)', sample.base);
+  const area = (id: string, label: string, value: string) => {
+    const text = h('textarea', { id, rows: 4, spellcheck: 'false' });
+    text.value = value;
+    return { node: h('label', { for: id }, label, text), text };
+  };
+  const key = h('input', { id: 'key', value: sample.key });
+  const mapping = area('mapping', 'Column mapping', sample.mapping);
+  const checks = area('checks', 'Cutover checks', sample.checks);
+  const node = dialog(
+    'Open exports',
+    h('p', { class: 'hint' }, 'Files stay in this browser. The sample below is synthetic; replace it with your own.'),
+    left.node, right.node, base.node,
+    h('label', { for: 'key' }, 'Key column (after renaming)', key),
+    mapping.node, checks.node, error,
+    h('div', { class: 'actions' },
+      h('button', {
+        type: 'button', class: 'primary',
+        onclick: () => {
+          const l = left.read();
+          const r = right.read();
+          if (!l || !r) {
+            error.textContent = 'Both a legacy and a new export are required.';
+            return;
+          }
+          const result = engine.open(JSON.stringify({
+            left: l, right: r, base: base.read(), key: key.value.trim(), mapping: mapping.text.value, checks: checks.text.value,
+          }));
+          if (!result.ok) {
+            error.textContent = `${result.message}. Your current work is unchanged.`;
+            return;
+          }
+          node.close();
+          done('Exports merged.');
+        },
+      }, 'Merge these exports')),
+  );
+}
+
+export async function rulesDialog(engine: Engine, done: (message: string) => void): Promise<void> {
+  const { editor } = await import('./monaco');
+  const host = h('div', { class: 'code' });
+  const error = h('p', { class: 'error', role: 'alert' });
+  let code = '';
+  const node = dialog(
+    'Resolution rules',
+    h('p', { class: 'hint' }, 'Starlark, run in your browser with step and memory limits. Rules only choose among values the exports already hold, and every choice can be reopened.'),
+    host, error,
+    h('div', { class: 'actions' },
+      h('button', {
+        type: 'button', class: 'primary',
+        onclick: () => {
+          const result = engine.applyRules(code);
+          if (!result.ok) {
+            error.textContent = `${result.message}. Nothing was applied.`;
+            return;
+          }
+          node.close();
+          done(`Rules decided ${result.count} conflicts.`);
+        },
+      }, 'Apply rules')),
+  );
+  const instance = editor(host, Engine.sampleRules(), (value) => (code = value));
+  code = instance.value;
+  node.addEventListener('close', instance.dispose);
+}
+
+export function exportDialog(engine: Engine, needed: number): void {
+  const error = h('p', { class: 'error', role: 'alert' });
+  const button = (label: string, kind: string, file: string) =>
+    h('button', {
+      type: 'button',
+      onclick: () => {
+        const result = engine.export(kind);
+        if (!result.ok) {
+          error.textContent = result.message;
+          return;
+        }
+        error.textContent = '';
+        download(file, result.text);
+      },
+    }, label);
+  dialog(
+    'Export',
+    h('p', { class: 'hint' }, needed > 0
+      ? `${needed} conflicts can still change a check, so merged files are locked. The decision journal is available now.`
+      : 'Conflicts no check depends on are filled from the new platform and listed in each reverse patch.'),
+    h('div', { class: 'actions stack' },
+      button('Merged CSV', 'csv', 'rowmend-merged.csv'),
+      button('Merged JSON', 'json', 'rowmend-merged.json'),
+      button('Merged Amazon Ion', 'ion', 'rowmend-merged.ion'),
+      button('Reverse patch to legacy', 'reverse-left', 'rowmend-reverse-legacy.json'),
+      button('Reverse patch to new platform', 'reverse-right', 'rowmend-reverse-new.json'),
+      button('Decision journal with inclusion proofs', 'journal', 'rowmend-journal.json')),
+    error,
+  );
+}
