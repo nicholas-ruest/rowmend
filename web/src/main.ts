@@ -282,7 +282,7 @@ async function main(): Promise<void> {
       ),
       h('footer', {}, h('p', {}, 'Keys: J and K move between records, N jumps to the next decision, 1–3 choose a value, U undoes.'),
         h('p', {}, 'MIT · synthetic sample · runs entirely in this tab · ',
-          h('a', { href: 'https://github.com/nicholas-ruest/rowmend-dream-machine-20261229' }, 'source'))),
+          h('a', { href: 'https://github.com/nicholas-ruest/rowmend' }, 'source'))),
     );
   }
 
