@@ -8,7 +8,7 @@ export default defineConfig({
   workers: 2,
   reporter: 'list',
   outputDir: 'test-results',
-  use: { baseURL: external ?? 'http://127.0.0.1:4319/' },
+  use: { baseURL: external ?? 'http://127.0.0.1:4319/', trace: 'on' },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
     { name: 'mobile', use: { ...devices['Pixel 7'] } },

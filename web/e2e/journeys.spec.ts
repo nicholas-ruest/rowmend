@@ -17,11 +17,10 @@ test.afterEach(() => expect(problems).toEqual([]));
 
 const headline = (page: Page) => page.locator('.headline');
 
-/** Secondary actions sit behind Menu on phones. */
+/** File operations live in one menu at every width. */
 async function tool(page: Page, name: string) {
-  const button = page.getByRole('button', { name, exact: true });
-  if (!(await button.isVisible())) await page.getByRole('button', { name: 'Menu' }).click();
-  await button.click();
+  await page.getByRole('button', { name: 'Files' }).click();
+  await page.getByRole('button', { name, exact: true }).click();
 }
 
 /** Decides every conflict the queue asks for, always taking the new platform value when offered. */
@@ -68,7 +67,7 @@ test('a broken export and a bad rule leave accepted work unchanged', async ({ pa
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(headline(page)).toHaveText(before as string);
 
-  await tool(page, 'Rules');
+  await tool(page, 'Resolution rules');
   const code = page.locator('.monaco-editor').first();
   await expect(code).toBeVisible();
   await code.click();
@@ -81,19 +80,19 @@ test('a broken export and a bad rule leave accepted work unchanged', async ({ pa
 });
 
 test('decisions survive reload, undo, save and restore', async ({ page }) => {
-  await tool(page, 'Rules');
+  await tool(page, 'Resolution rules');
   await expect(page.locator('.monaco-editor').first()).toBeVisible();
   await page.getByRole('button', { name: 'Apply rules' }).click();
   await expect(page.locator('.message')).toContainText('Rules decided');
   const after = (await headline(page).textContent()) as string;
-  const [saved] = await Promise.all([page.waitForEvent('download'), tool(page, 'Save')]);
+  const [saved] = await Promise.all([page.waitForEvent('download'), tool(page, 'Save workspace')]);
   const path = (await saved.path()) as string;
   await page.reload();
   await expect(headline(page)).toHaveText(after);
   await tool(page, 'Reset sample');
   await expect(headline(page)).not.toHaveText(after);
   await expect(page.getByText('Decision history (0)')).toBeVisible();
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), tool(page, 'Restore')]);
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), tool(page, 'Restore workspace')]);
   await chooser.setFiles(path);
   await expect(headline(page)).toHaveText(after);
   await page.getByRole('button', { name: 'Undo' }).click();

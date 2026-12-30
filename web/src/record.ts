@@ -50,6 +50,7 @@ function conflictRow(record: RecordView, field: FieldView, view: View, actions: 
       },
       h('span', { class: 'src' }, name),
       field.column === null ? h('span', { class: 'v' }, choice.value) : shown(choice.value),
+      field.chosen !== null && h('span', { class: 'verdict' }, checked ? '✓ Kept' : 'Not used'),
     );
     radios.push(button);
     return button;
@@ -100,6 +101,8 @@ function conflictRow(record: RecordView, field: FieldView, view: View, actions: 
         ),
     ),
     group,
+    field.merged !== null &&
+      h('p', { class: 'after' }, 'After merge: ', h('strong', {}, field.column === null ? (field.merged === 'true' ? 'record kept' : 'record dropped') : field.merged || 'empty')),
     checks.length > 0 && h('p', { class: 'affects' }, 'Affects ', h('code', {}, checks.join('  ·  '))),
   );
 }

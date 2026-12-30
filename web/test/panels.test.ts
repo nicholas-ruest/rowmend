@@ -5,7 +5,7 @@ import { progressLine } from '../src/panels';
 import { recordDiff } from '../src/record';
 
 const view: View = {
-  navigator: [], records: [], checks: [], conflicts: 3, needed: 1, decided: 0, identical: 0, next: null, journal: [], root: '',
+  navigator: [], records: [], checks: [], conflicts: 3, needed: 1, decided: 0, identical: 0, next: null, journal: [], root: '', report: [],
 };
 const record: RecordView = {
   key: 'K1',

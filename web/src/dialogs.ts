@@ -12,9 +12,10 @@ function dialog(title: string, ...body: Node[]): HTMLDialogElement {
     ...body,
   );
   const opener = document.activeElement as HTMLElement | null;
+  // Menu items disappear when the menu closes, so focus returns to the menu button.
+  const id = opener?.closest('.menu-items') ? 'files' : opener?.dataset['focus'];
   node.addEventListener('close', () => {
     node.remove();
-    const id = opener?.dataset['focus'];
     if (id) document.querySelector<HTMLElement>(`[data-focus="${CSS.escape(id)}"]`)?.focus();
   });
   document.body.append(node);
@@ -146,7 +147,50 @@ export function exportDialog(engine: Engine, needed: number): void {
       button('Merged Amazon Ion', 'ion', 'rowmend-merged.ion'),
       button('Reverse patch to legacy', 'reverse-left', 'rowmend-reverse-legacy.json'),
       button('Reverse patch to new platform', 'reverse-right', 'rowmend-reverse-new.json'),
-      button('Decision journal with inclusion proofs', 'journal', 'rowmend-journal.json')),
+      button('Decision journal with inclusion proofs', 'journal', 'rowmend-journal.json'),
+      h('button', {
+        type: 'button',
+        onclick: () => {
+          const result = engine.receipt();
+          if (!result.ok) {
+            error.textContent = result.message;
+            return;
+          }
+          error.textContent = '';
+          download('rowmend-receipt.json', result.text);
+        },
+      }, 'Signed receipt for all of the above')),
     error,
+  );
+}
+
+export function verifyDialog(): void {
+  const verdict = h('p', { class: 'verdict-line', role: 'status' });
+  const receipt = h('input', { type: 'file', id: 'receipt-file', accept: '.json' });
+  const file = h('input', { type: 'file', id: 'checked-file' });
+  dialog(
+    'Verify a receipt',
+    h('p', { class: 'hint' }, 'Checks the Ed25519 signature, then whether the file is byte-for-byte one that was signed. It does not prove who holds the key.'),
+    h('label', { for: 'receipt-file' }, 'Receipt', receipt),
+    h('label', { for: 'checked-file' }, 'File to check', file),
+    verdict,
+    h('div', { class: 'actions' },
+      h('button', {
+        type: 'button', class: 'primary',
+        onclick: () => {
+          const r = receipt.files?.[0];
+          const f = file.files?.[0];
+          if (!r || !f || r.size > 200_000 || f.size > 12_000_000) {
+            verdict.textContent = 'Choose a receipt and a file of reasonable size.';
+            verdict.className = 'verdict-line error';
+            return;
+          }
+          void Promise.all([r.text(), f.arrayBuffer()]).then(([text, bytes]) => {
+            const result = Engine.verifyReceipt(text, new Uint8Array(bytes));
+            verdict.textContent = result.message;
+            verdict.className = result.ok ? 'verdict-line ok' : 'verdict-line error';
+          });
+        },
+      }, 'Verify')),
   );
 }

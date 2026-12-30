@@ -7,19 +7,24 @@ export function progressLine(view: View): string {
   return `${view.needed} of ${view.conflicts} conflicts can still change a check`;
 }
 
-/** One mark per conflict, grouped by record: the whole job at a glance. */
-export function seam(view: View, current: string, select: (key: string) => void): HTMLElement {
+/** A labelled account of every conflict: what is left, what is done, what never needs a person. */
+export function progress(view: View): HTMLElement {
+  const optional = view.conflicts - view.needed - view.decided;
+  const parts = [
+    ['decided', view.decided, 'decided'],
+    ['needed', view.needed, 'still to decide'],
+    ['optional', optional, 'no check depends on'],
+  ] as const;
   return h(
     'div',
-    { class: 'seam', 'aria-hidden': true },
-    ...view.navigator.map((item) =>
-      h(
-        'span',
-        { class: item.key === current ? 'group on' : 'group', title: item.key, onclick: () => select(item.key) },
-        ...item.stitches.map((s) => h('i', { class: s })),
-      ),
-    ),
+    { class: 'progress' },
+    h('div', { class: 'bar', 'aria-hidden': true }, ...parts.map(([kind, n]) => n > 0 && h('span', { class: kind, style: `flex-grow:${n}` }))),
+    h('ul', { class: 'legend' }, ...parts.map(([kind, n, words]) => h('li', { class: kind }, h('strong', {}, String(n)), ` ${words}`))),
   );
+}
+
+export function importReport(view: View): HTMLElement {
+  return h('ul', { class: 'report' }, ...view.report.map((line) => h('li', {}, line)));
 }
 
 export function navigator(view: View, current: string, filter: string, select: (key: string) => void): HTMLElement {
@@ -41,6 +46,7 @@ export function navigator(view: View, current: string, filter: string, select: (
         },
         h('span', { class: 'name' }, title(item.key)),
         h('span', { class: 'key' }, item.key),
+        h('span', { class: 'marks', 'aria-hidden': true }, ...item.stitches.map((s) => h('i', { class: s }))),
         h(
           'span',
           { class: 'count' },

@@ -1,9 +1,9 @@
 import type { View } from './contract';
 import { h, download } from './dom';
 import { Engine, type Outcome } from './engine';
-import { checkList, journal, navigator, progressLine, seam } from './panels';
+import { checkList, importReport, journal, navigator, progress, progressLine } from './panels';
 import { fieldId, recordDiff } from './record';
-import { exportDialog, importDialog, rulesDialog } from './dialogs';
+import { exportDialog, importDialog, rulesDialog, verifyDialog } from './dialogs';
 
 const root = document.querySelector<HTMLDivElement>('#app') as HTMLDivElement;
 
@@ -64,7 +64,7 @@ async function main(): Promise<void> {
   const actions = {
     decide(key: string, column: string | null, choice: number) {
       const result = engine.decide(key, column, choice);
-      report(result, 'Decision recorded.');
+      report(result, result.settled.length ? `Decision recorded. Now settled: ${result.settled.join('; ')}` : 'Decision recorded.');
       refresh();
     },
     revert(key: string, column: string | null) {
@@ -103,6 +103,15 @@ async function main(): Promise<void> {
 
   const tool = (label: string, id: string, onclick: () => void, extra = '') =>
     h('button', { type: 'button', class: extra, 'data-focus': id, onclick }, label);
+  // Runs while the item still has focus, then closes the menu.
+  const item = (label: string, id: string, run: () => void) =>
+    tool(label, id, () => {
+      run();
+      menuOpen = false;
+      const menu = document.getElementById('files-menu');
+      if (menu) menu.hidden = true;
+      document.querySelector('[data-focus="files"]')?.setAttribute('aria-expanded', 'false');
+    });
 
   function render(): void {
     const record = view.records.find((r) => r.key === current);
@@ -130,42 +139,47 @@ async function main(): Promise<void> {
         h('p', { class: 'context' }, `${view.navigator.length} records differ · ${view.identical} identical`),
         h(
           'nav',
-          { 'aria-label': 'Workspace', class: menuOpen ? 'open' : '' },
-          h(
-            'div',
-            { class: 'secondary' },
-            tool('Open exports', 'open', () => importDialog(engine, after)),
-            tool('Rules', 'rules', () => void rulesDialog(engine, after)),
-            tool('Save', 'save', () => download('rowmend-workspace.json', engine.save())),
-            tool('Restore', 'restore', restoreFile),
-            tool('Reset sample', 'reset', () => {
-              const result = engine.reset();
-              if (result.ok) after('Sample reloaded.');
-            }),
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              class: 'menu',
-              'data-focus': 'menu',
-              'aria-expanded': String(menuOpen),
-              onclick: () => {
-                menuOpen = !menuOpen;
-                refresh('menu');
-              },
-            },
-            'Menu',
-          ),
+          { 'aria-label': 'Workspace' },
           tool('Undo', 'undo', undo),
           tool('Export', 'export', () => exportDialog(engine, view.needed), view.needed === 0 ? 'primary' : ''),
+          h(
+            'div',
+            { class: 'menu' },
+            h(
+              'button',
+              {
+                type: 'button',
+                'data-focus': 'files',
+                'aria-expanded': String(menuOpen),
+                'aria-controls': 'files-menu',
+                onclick: () => {
+                  menuOpen = !menuOpen;
+                  refresh('files');
+                },
+              },
+              'Files ▾',
+            ),
+            h(
+              'div',
+              { id: 'files-menu', class: 'menu-items', hidden: !menuOpen },
+              item('Open exports', 'open', () => importDialog(engine, after)),
+              item('Resolution rules', 'rules', () => void rulesDialog(engine, after)),
+              item('Save workspace', 'save', () => download('rowmend-workspace.json', engine.save())),
+              item('Restore workspace', 'restore', restoreFile),
+              item('Verify a receipt', 'verify', verifyDialog),
+              item('Reset sample', 'reset', () => {
+                const result = engine.reset();
+                if (result.ok) after('Sample reloaded.');
+              }),
+            ),
+          ),
         ),
       ),
       h(
         'section',
         { class: view.needed === 0 ? 'status done' : 'status', 'aria-label': 'Progress' },
         h('p', { class: 'headline' }, progressLine(view)),
-        seam(view, current, select),
+        view.conflicts > 0 && progress(view),
         h('p', { class: failed ? 'message error' : 'message', role: failed ? 'alert' : 'status' }, message),
       ),
       h(
@@ -198,6 +212,7 @@ async function main(): Promise<void> {
           'aside',
           { class: 'side', 'aria-label': 'Cutover checks and history' },
           h('details', { open: wide, 'data-part': 'checks' }, h('summary', {}, `Cutover checks: ${settled} of ${view.checks.length} settled`), checkList(view)),
+          h('details', { 'data-part': 'report' }, h('summary', {}, 'What the import did'), importReport(view)),
           h('details', { 'data-part': 'journal' }, h('summary', {}, `Decision history (${view.journal.length})`), journal(view),
             h('p', { class: 'root' }, 'Journal root ', h('code', {}, view.root.slice(0, 16)))),
         ),
@@ -234,10 +249,20 @@ async function main(): Promise<void> {
     else if (e.key === 'k') step(-1);
     else if (e.key === 'n') jumpNext();
     else if (e.key === 'u') undo();
-    else if (e.key === 'Escape' && listOpen) {
+    else if (e.key === 'Escape' && menuOpen) {
+      menuOpen = false;
+      refresh('files');
+    } else if (e.key === 'Escape' && listOpen) {
       listOpen = false;
       refresh('list');
     }
+  });
+
+  document.addEventListener('click', (e) => {
+    const target = e.target as Node;
+    if (!menuOpen || !(target instanceof Element) || !target.isConnected || target.closest('.menu')) return;
+    menuOpen = false;
+    refresh();
   });
 
   render();
