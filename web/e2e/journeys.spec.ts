@@ -17,6 +17,13 @@ test.afterEach(() => expect(problems).toEqual([]));
 
 const headline = (page: Page) => page.locator('.headline');
 
+/** Secondary actions sit behind Menu on phones. */
+async function tool(page: Page, name: string) {
+  const button = page.getByRole('button', { name, exact: true });
+  if (!(await button.isVisible())) await page.getByRole('button', { name: 'Menu' }).click();
+  await button.click();
+}
+
 /** Decides every conflict the queue asks for, always taking the new platform value when offered. */
 async function settle(page: Page): Promise<number> {
   let n = 0;
@@ -50,7 +57,7 @@ test('a broken export and a bad rule leave accepted work unchanged', async ({ pa
   await page.getByRole('button', { name: 'Next decision' }).click();
   await page.locator('[role="radio"]:focus').press('2');
   const before = await headline(page).textContent();
-  await page.getByRole('button', { name: 'Open exports' }).click();
+  await tool(page, 'Open exports');
   await page.locator('#right').fill('[{"account":');
   await page.getByRole('button', { name: 'Merge these exports' }).click();
   await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Your current work is unchanged');
@@ -61,7 +68,7 @@ test('a broken export and a bad rule leave accepted work unchanged', async ({ pa
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(headline(page)).toHaveText(before as string);
 
-  await page.getByRole('button', { name: 'Rules', exact: true }).click();
+  await tool(page, 'Rules');
   const code = page.locator('.monaco-editor').first();
   await expect(code).toBeVisible();
   await code.click();
@@ -74,19 +81,19 @@ test('a broken export and a bad rule leave accepted work unchanged', async ({ pa
 });
 
 test('decisions survive reload, undo, save and restore', async ({ page }) => {
-  await page.getByRole('button', { name: 'Rules', exact: true }).click();
+  await tool(page, 'Rules');
   await expect(page.locator('.monaco-editor').first()).toBeVisible();
   await page.getByRole('button', { name: 'Apply rules' }).click();
   await expect(page.locator('.message')).toContainText('Rules decided');
   const after = (await headline(page).textContent()) as string;
-  const [saved] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save' }).click()]);
+  const [saved] = await Promise.all([page.waitForEvent('download'), tool(page, 'Save')]);
   const path = (await saved.path()) as string;
   await page.reload();
   await expect(headline(page)).toHaveText(after);
-  await page.getByRole('button', { name: 'Reset sample' }).click();
+  await tool(page, 'Reset sample');
   await expect(headline(page)).not.toHaveText(after);
   await expect(page.getByText('Decision history (0)')).toBeVisible();
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Restore' }).click()]);
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), tool(page, 'Restore')]);
   await chooser.setFiles(path);
   await expect(headline(page)).toHaveText(after);
   await page.getByRole('button', { name: 'Undo' }).click();

@@ -58,7 +58,10 @@ pub fn necessary(merged: &Merged, checks: &[Check]) -> Necessity {
         for (row, p) in profiles.iter().enumerate() {
             if keep.contains(&row) {
                 for &column in &p.pivotal {
-                    out.cells.entry(CellRef { row, column }).or_default().push(i);
+                    out.cells
+                        .entry(CellRef { row, column })
+                        .or_default()
+                        .push(i);
                     n += 1;
                 }
             }
@@ -70,7 +73,10 @@ pub fn necessary(merged: &Merged, checks: &[Check]) -> Necessity {
 
 /// Rows whose variation can reach the aggregate answer.
 fn survivors(check: &Check, profiles: &[RowProfile]) -> BTreeSet<usize> {
-    let varying = profiles.iter().enumerate().filter(|(_, p)| !p.pivotal.is_empty());
+    let varying = profiles
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| !p.pivotal.is_empty());
     match check.kind {
         // Additive: any change to one row's contribution changes the total.
         Kind::Count | Kind::Sum(_) => varying.map(|(i, _)| i).collect(),
@@ -117,11 +123,19 @@ fn survivors(check: &Check, profiles: &[RowProfile]) -> BTreeSet<usize> {
         }
         Kind::Top(k, _) => {
             // tau = k-th largest guaranteed floor; a row entirely below it cannot enter.
-            let mut floors: Vec<&Value> = profiles.iter().filter_map(|p| p.certain.as_ref().map(|c| &c.1)).collect();
+            let mut floors: Vec<&Value> = profiles
+                .iter()
+                .filter_map(|p| p.certain.as_ref().map(|c| &c.1))
+                .collect();
             floors.sort_by(|a, b| b.cmp(a));
             let tau = floors.get(k - 1).copied();
             varying
-                .filter(|(_, p)| p.outcomes.iter().flatten().any(|(_, m)| tau.is_none_or(|t| m >= t)))
+                .filter(|(_, p)| {
+                    p.outcomes
+                        .iter()
+                        .flatten()
+                        .any(|(_, m)| tau.is_none_or(|t| m >= t))
+                })
                 .map(|(i, _)| i)
                 .collect()
         }
@@ -134,12 +148,18 @@ pub fn pushdown_baseline(merged: &Merged, checks: &[Check]) -> BTreeSet<CellRef>
     for check in checks {
         for (row, r) in merged.rows.iter().enumerate() {
             let ruled_out = matches!(&r.presence, Cell::Settled(Value::Bool(false)))
-                || check.filters.iter().any(|f| matches!(&r.cells[f.column], Cell::Settled(v) if !f.holds(v)));
+                || check
+                    .filters
+                    .iter()
+                    .any(|f| matches!(&r.cells[f.column], Cell::Settled(v) if !f.holds(v)));
             if ruled_out {
                 continue;
             }
             if matches!(r.presence, Cell::Open(_)) {
-                out.insert(CellRef { row, column: PRESENCE });
+                out.insert(CellRef {
+                    row,
+                    column: PRESENCE,
+                });
             }
             for column in check.reads() {
                 if matches!(r.cells[column], Cell::Open(_)) {

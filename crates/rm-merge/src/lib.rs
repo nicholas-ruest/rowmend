@@ -47,7 +47,12 @@ impl Cell {
     pub fn prefer(&self, side: Side) -> &Value {
         match self {
             Cell::Settled(v) => v,
-            Cell::Open(c) => &c.iter().find(|c| c.sides.contains(&side)).unwrap_or(&c[0]).value,
+            Cell::Open(c) => {
+                &c.iter()
+                    .find(|c| c.sides.contains(&side))
+                    .unwrap_or(&c[0])
+                    .value
+            }
         }
     }
 }
@@ -76,14 +81,22 @@ impl Merged {
     /// Count of undecided cells including row presence.
     pub fn open_count(&self) -> usize {
         let open = |c: &Cell| usize::from(matches!(c, Cell::Open(_)));
-        self.rows.iter().map(|r| open(&r.presence) + r.cells.iter().map(open).sum::<usize>()).sum()
+        self.rows
+            .iter()
+            .map(|r| open(&r.presence) + r.cells.iter().map(open).sum::<usize>())
+            .sum()
     }
 }
 
 /// Column equality under the caller's normalization.
 pub type Same<'a> = dyn Fn(&str, &Value, &Value) -> bool + 'a;
 
-fn choose(base: Option<&Value>, left: &Value, right: &Value, eq: &dyn Fn(&Value, &Value) -> bool) -> Cell {
+fn choose(
+    base: Option<&Value>,
+    left: &Value,
+    right: &Value,
+    eq: &dyn Fn(&Value, &Value) -> bool,
+) -> Cell {
     if eq(left, right) {
         return Cell::Settled(left.clone());
     }
@@ -96,17 +109,29 @@ fn choose(base: Option<&Value>, left: &Value, right: &Value, eq: &dyn Fn(&Value,
         }
     }
     let mut c = vec![
-        Candidate { value: left.clone(), sides: vec![Side::Left] },
-        Candidate { value: right.clone(), sides: vec![Side::Right] },
+        Candidate {
+            value: left.clone(),
+            sides: vec![Side::Left],
+        },
+        Candidate {
+            value: right.clone(),
+            sides: vec![Side::Right],
+        },
     ];
     if let Some(b) = base {
-        c.push(Candidate { value: b.clone(), sides: vec![Side::Base] });
+        c.push(Candidate {
+            value: b.clone(),
+            sides: vec![Side::Base],
+        });
     }
     Cell::Open(c)
 }
 
 fn flag(v: bool, side: Side) -> Candidate {
-    Candidate { value: Value::Bool(v), sides: vec![side] }
+    Candidate {
+        value: Value::Bool(v),
+        sides: vec![side],
+    }
 }
 
 /// Merges two exports and an optional common ancestor.

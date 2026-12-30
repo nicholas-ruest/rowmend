@@ -92,12 +92,20 @@ impl Workspace {
     pub fn open(inputs: Inputs) -> Result<Workspace, Refused> {
         let mapping = Mapping::parse(&inputs.mapping).map_err(refuse)?;
         let load = |name: &str, s: &Source| -> Result<Table, Refused> {
-            mapping.apply(&read(name, s)?).map_err(|e| Refused(format!("{name} export: {e}")))
+            mapping
+                .apply(&read(name, s)?)
+                .map_err(|e| Refused(format!("{name} export: {e}")))
         };
         let left = load("Legacy", &inputs.left)?;
         let right = load("New", &inputs.right)?;
-        let base = inputs.base.as_ref().map(|s| load("Snapshot", s)).transpose()?;
-        let index = |name: &str, t| Indexed::new(t, &inputs.key).map_err(|e| Refused(format!("{name} export: {e}")));
+        let base = inputs
+            .base
+            .as_ref()
+            .map(|s| load("Snapshot", s))
+            .transpose()?;
+        let index = |name: &str, t| {
+            Indexed::new(t, &inputs.key).map_err(|e| Refused(format!("{name} export: {e}")))
+        };
         let l = index("Legacy", &left)?;
         let r = index("New", &right)?;
         let b = base.as_ref().map(|t| index("Snapshot", t)).transpose()?;
@@ -109,7 +117,14 @@ impl Workspace {
         if checks.is_empty() {
             return Err(Refused("add at least one cutover check".into()));
         }
-        Ok(Workspace { session: Session::new(merged), inputs, left, right, base, checks })
+        Ok(Workspace {
+            session: Session::new(merged),
+            inputs,
+            left,
+            right,
+            base,
+            checks,
+        })
     }
 
     /// The current screen.
@@ -118,12 +133,24 @@ impl Workspace {
     }
 
     fn entries(&self) -> Vec<Vec<u8>> {
-        self.session.events().iter().map(|e| serde_json::to_vec(e).unwrap_or_default()).collect()
+        self.session
+            .events()
+            .iter()
+            .map(|e| serde_json::to_vec(e).unwrap_or_default())
+            .collect()
     }
 
     /// Picks candidate `choice` for a conflict.
-    pub fn decide(&mut self, key: &str, column: Option<&str>, choice: usize) -> Result<(), Refused> {
-        let at = Address { key: key.to_owned(), column: column.map(str::to_owned) };
+    pub fn decide(
+        &mut self,
+        key: &str,
+        column: Option<&str>,
+        choice: usize,
+    ) -> Result<(), Refused> {
+        let at = Address {
+            key: key.to_owned(),
+            column: column.map(str::to_owned),
+        };
         let value = self
             .session
             .conflict(&at)
@@ -133,13 +160,22 @@ impl Workspace {
         if self.session.active().contains_key(&at) {
             self.session.revert(&at, "reviewer").map_err(refuse)?;
         }
-        self.session.decide(at, value, "reviewer").map(|_| ()).map_err(refuse)
+        self.session
+            .decide(at, value, "reviewer")
+            .map(|_| ())
+            .map_err(refuse)
     }
 
     /// Reopens one decision.
     pub fn revert(&mut self, key: &str, column: Option<&str>) -> Result<(), Refused> {
-        let at = Address { key: key.to_owned(), column: column.map(str::to_owned) };
-        self.session.revert(&at, "reviewer").map(|_| ()).map_err(refuse)
+        let at = Address {
+            key: key.to_owned(),
+            column: column.map(str::to_owned),
+        };
+        self.session
+            .revert(&at, "reviewer")
+            .map(|_| ())
+            .map_err(refuse)
     }
 
     /// Reopens the most recent decision that is still in force.
@@ -150,7 +186,9 @@ impl Workspace {
             .iter()
             .rev()
             .find_map(|e| match e {
-                Event::Decided { at, .. } if self.session.active().contains_key(at) => Some(at.clone()),
+                Event::Decided { at, .. } if self.session.active().contains_key(at) => {
+                    Some(at.clone())
+                }
                 _ => None,
             })
             .ok_or_else(|| Refused("there is nothing to undo".into()))?;
@@ -164,7 +202,10 @@ impl Workspace {
         let mut next = self.session.clone();
         let count = proposals.len();
         for p in proposals {
-            let at = Address { key: p.key, column: p.column };
+            let at = Address {
+                key: p.key,
+                column: p.column,
+            };
             next.decide(at, p.value, "rules").map_err(refuse)?;
         }
         self.session = next;
@@ -175,13 +216,17 @@ impl Workspace {
     pub fn export(&self, kind: &str) -> Result<String, Refused> {
         if kind == "journal" {
             let entries = self.entries();
-            let receipts: Result<Vec<_>, _> = (0..entries.len()).map(|i| rm_notary::receipt(&entries, i)).collect();
+            let receipts: Result<Vec<_>, _> = (0..entries.len())
+                .map(|i| rm_notary::receipt(&entries, i))
+                .collect();
             let doc = serde_json::json!({ "root": rm_notary::root(&entries), "receipts": receipts.map_err(refuse)? });
             return serde_json::to_string_pretty(&doc).map_err(refuse);
         }
         let open = self.view().needed;
         if open > 0 {
-            return Err(Refused(format!("{open} conflicts can still change a check; decide them before exporting")));
+            return Err(Refused(format!(
+                "{open} conflicts can still change a check; decide them before exporting"
+            )));
         }
         let output = rm_patch::materialize(&self.session.current(), Side::Right);
         let source = |t: &Table| -> rm_patch::SourceRows {
@@ -190,7 +235,10 @@ impl Workspace {
                 .rows
                 .iter()
                 .map(|r| {
-                    let cells = output.columns.iter().map(|c| t.col(c).map_or(rm_value::Value::Null, |i| r[i].clone()));
+                    let cells = output
+                        .columns
+                        .iter()
+                        .map(|c| t.col(c).map_or(rm_value::Value::Null, |i| r[i].clone()));
                     (r[k].render(), cells.collect())
                 })
                 .collect();
@@ -203,8 +251,10 @@ impl Workspace {
             if rm_patch::undo(&output, &steps) != rows {
                 return Err(Refused("reverse patch failed its round-trip check".into()));
             }
-            serde_json::to_string_pretty(&serde_json::json!({ "steps": steps, "defaulted": output.defaulted }))
-                .map_err(refuse)
+            serde_json::to_string_pretty(
+                &serde_json::json!({ "steps": steps, "defaulted": output.defaulted }),
+            )
+            .map_err(refuse)
         };
         match kind {
             "csv" => Ok(rm_export::csv(&output)),
@@ -218,7 +268,11 @@ impl Workspace {
 
     /// Durable snapshot.
     pub fn save(&self) -> Result<String, Refused> {
-        rm_workspace::save(&Snapshot { inputs: self.inputs.clone(), events: self.session.events().to_vec() }).map_err(refuse)
+        rm_workspace::save(&Snapshot {
+            inputs: self.inputs.clone(),
+            events: self.session.events().to_vec(),
+        })
+        .map_err(refuse)
     }
 
     /// Rebuilds from a snapshot by replaying every decision through the aggregate.
@@ -233,9 +287,18 @@ impl Workspace {
     /// The synthetic billing cutover shown on first load.
     pub fn sample_inputs() -> Inputs {
         Inputs {
-            left: Source { format: Format::Csv, text: rm_sample::LEFT_CSV.into() },
-            right: Source { format: Format::Json, text: rm_sample::RIGHT_JSON.into() },
-            base: Some(Source { format: Format::Csv, text: rm_sample::BASE_CSV.into() }),
+            left: Source {
+                format: Format::Csv,
+                text: rm_sample::LEFT_CSV.into(),
+            },
+            right: Source {
+                format: Format::Json,
+                text: rm_sample::RIGHT_JSON.into(),
+            },
+            base: Some(Source {
+                format: Format::Csv,
+                text: rm_sample::BASE_CSV.into(),
+            }),
             key: rm_sample::KEY.into(),
             mapping: rm_sample::MAPPING.into(),
             checks: rm_sample::CHECKS.into(),

@@ -57,7 +57,10 @@ pub fn parse(text: &str, columns: &[String]) -> Result<Vec<Check>, CheckError> {
         let t = tokens(line).ok_or(CheckError::Syntax(n))?;
         let col = |name: Option<&String>| -> Result<usize, CheckError> {
             let name = name.ok_or(CheckError::Syntax(n))?;
-            columns.iter().position(|c| c == name).ok_or_else(|| CheckError::Column(n, name.clone()))
+            columns
+                .iter()
+                .position(|c| c == name)
+                .ok_or_else(|| CheckError::Column(n, name.clone()))
         };
         let (kind, mut at) = match t[0].as_str() {
             "count" => (Kind::Count, 1),
@@ -105,7 +108,12 @@ pub fn parse(text: &str, columns: &[String]) -> Result<Vec<Check>, CheckError> {
         if at != t.len() || filters.len() > 4 {
             return Err(CheckError::Syntax(n));
         }
-        checks.push(Check { text: line.to_owned(), kind, filters, by });
+        checks.push(Check {
+            text: line.to_owned(),
+            kind,
+            filters,
+            by,
+        });
         if checks.len() > 16 {
             return Err(CheckError::Bounds);
         }
@@ -121,14 +129,27 @@ mod tests {
     }
     #[test]
     fn parses_full_grammar() {
-        let c = parse("# x\nsum amount where status = \"a b\" and amount > 2 by status\ntop 3 amount", &cols()).unwrap();
+        let c = parse(
+            "# x\nsum amount where status = \"a b\" and amount > 2 by status\ntop 3 amount",
+            &cols(),
+        )
+        .unwrap();
         assert_eq!(c.len(), 2);
         assert_eq!(c[0].reads(), [1, 2]);
     }
     #[test]
     fn refuses_garbage() {
-        assert_eq!(parse("sum nope", &cols()), Err(CheckError::Column(1, "nope".into())));
-        for s in ["drop table", "count where", "count extra", "distinct id by status", "count where id = \"x"] {
+        assert_eq!(
+            parse("sum nope", &cols()),
+            Err(CheckError::Column(1, "nope".into()))
+        );
+        for s in [
+            "drop table",
+            "count where",
+            "count extra",
+            "distinct id by status",
+            "count where id = \"x",
+        ] {
             assert!(parse(s, &cols()).is_err(), "{s}");
         }
     }

@@ -24,17 +24,43 @@ fn shown(v: &Value) -> String {
 fn lookup(t: Option<&Table>, key_col: &str, key: &str, column: &str) -> Option<String> {
     let t = t?;
     let (k, c) = (t.col(key_col)?, t.col(column)?);
-    t.rows.iter().find(|r| r[k].render() == key).map(|r| shown(&r[c]))
+    t.rows
+        .iter()
+        .find(|r| r[k].render() == key)
+        .map(|r| shown(&r[c]))
 }
 
 fn describe(e: &Event) -> String {
-    let at = |a: &Address| format!("{} · {}", a.key, a.column.as_deref().unwrap_or("keep record"));
+    let at = |a: &Address| {
+        format!(
+            "{} · {}",
+            a.key,
+            a.column.as_deref().unwrap_or("keep record")
+        )
+    };
     match e {
-        Event::Decided { at: a, value, actor } => {
+        Event::Decided {
+            at: a,
+            value,
+            actor,
+        } => {
             format!("{actor} set {} to \"{}\"", at(a), value.render())
         }
         Event::Reverted { at: a, actor } => format!("{actor} reopened {}", at(a)),
     }
+}
+
+/// `billing_email` reads as "Billing email"; short vowel-less codes as acronyms.
+fn label(column: &str) -> String {
+    let text = column.replace('_', " ");
+    if text.len() <= 4 && !text.contains(['a', 'e', 'i', 'o', 'u']) {
+        return text.to_uppercase();
+    }
+    let mut chars = text.chars();
+    chars
+        .next()
+        .map(|c| c.to_uppercase().collect::<String>() + chars.as_str())
+        .unwrap_or_default()
 }
 
 pub(crate) fn view(w: &Workspace) -> View {
@@ -55,12 +81,18 @@ pub(crate) fn view(w: &Workspace) -> View {
         })
         .collect();
     let navigator = rm_viz::navigator(original, &need, &decided);
-    let title_col = original.columns.iter().position(|c| c == "company" || c == "name");
+    let title_col = original
+        .columns
+        .iter()
+        .position(|c| c == "company" || c == "name");
 
     let records = navigator
         .iter()
         .filter_map(|item| {
-            let row = original.rows.binary_search_by(|r| r.key.cmp(&item.key)).ok()?;
+            let row = original
+                .rows
+                .binary_search_by(|r| r.key.cmp(&item.key))
+                .ok()?;
             let r = &original.rows[row];
             let fields = std::iter::once((PRESENCE, &r.presence))
                 .chain(r.cells.iter().enumerate())
@@ -72,12 +104,21 @@ pub(crate) fn view(w: &Workspace) -> View {
                     let from = |t: Option<&Table>| match &name {
                         Some(n) => lookup(t, &w.inputs.key, &r.key, n),
                         None => t.map(|t| {
-                            let has = t.col(&w.inputs.key).is_some_and(|k| t.rows.iter().any(|x| x[k].render() == r.key));
+                            let has = t
+                                .col(&w.inputs.key)
+                                .is_some_and(|k| t.rows.iter().any(|x| x[k].render() == r.key));
                             if has { "present" } else { "absent" }.to_owned()
                         }),
                     };
-                    let (left, right, base) = (from(Some(&w.left)), from(Some(&w.right)), from(w.base.as_ref()));
-                    let address = Address { key: r.key.clone(), column: name.clone() };
+                    let (left, right, base) = (
+                        from(Some(&w.left)),
+                        from(Some(&w.right)),
+                        from(w.base.as_ref()),
+                    );
+                    let address = Address {
+                        key: r.key.clone(),
+                        column: name.clone(),
+                    };
                     let active = w.session.active().get(&address);
                     let choices: Vec<Choice> = match cell {
                         Cell::Settled(_) => Vec::new(),
@@ -87,7 +128,12 @@ pub(crate) fn view(w: &Workspace) -> View {
                             .map(|(index, c)| Choice {
                                 index,
                                 value: if column == PRESENCE {
-                                    if c.value == Value::Bool(true) { "Keep record" } else { "Drop record" }.to_owned()
+                                    if c.value == Value::Bool(true) {
+                                        "Keep record"
+                                    } else {
+                                        "Drop record"
+                                    }
+                                    .to_owned()
                                 } else {
                                     shown(&c.value)
                                 },
@@ -95,7 +141,8 @@ pub(crate) fn view(w: &Workspace) -> View {
                             })
                             .collect(),
                     };
-                    let chosen = active.and_then(|(v, _)| cell.domain().iter().position(|d| *d == v));
+                    let chosen =
+                        active.and_then(|(v, _)| cell.domain().iter().position(|d| *d == v));
                     let state = match cell {
                         Cell::Open(_) if active.is_some() => "decided",
                         Cell::Open(_) if need.cells.contains_key(&at) => "needed",
@@ -108,7 +155,9 @@ pub(crate) fn view(w: &Workspace) -> View {
                         Cell::Open(_) => active.map(|a| shown(&a.0)),
                     };
                     FieldView {
-                        label: name.as_deref().map_or_else(|| "Record exists".to_owned(), |n| n.replace('_', " ")),
+                        label: name
+                            .as_deref()
+                            .map_or_else(|| "Record exists".to_owned(), label),
                         column: name,
                         left,
                         right,
@@ -126,7 +175,11 @@ pub(crate) fn view(w: &Workspace) -> View {
                 .map(|c| shown(r.cells[c].prefer(Side::Right)))
                 .filter(|t| !t.is_empty())
                 .unwrap_or_else(|| r.key.clone());
-            Some(RecordView { key: r.key.clone(), title, fields })
+            Some(RecordView {
+                key: r.key.clone(),
+                title,
+                fields,
+            })
         })
         .collect();
 
@@ -135,7 +188,12 @@ pub(crate) fn view(w: &Workspace) -> View {
         .rows
         .iter()
         .filter(|r| r.presence.prefer(Side::Right) == &Value::Bool(true))
-        .map(|r| (r.key.as_str(), r.cells.iter().map(|c| c.prefer(Side::Right)).collect()))
+        .map(|r| {
+            (
+                r.key.as_str(),
+                r.cells.iter().map(|c| c.prefer(Side::Right)).collect(),
+            )
+        })
         .collect();
     let checks = w
         .checks
@@ -145,7 +203,11 @@ pub(crate) fn view(w: &Workspace) -> View {
             text: c.text.clone(),
             settled: n == 0,
             needed: n,
-            answer: if n == 0 { evaluate(c, &rows).0 } else { Vec::new() },
+            answer: if n == 0 {
+                evaluate(c, &rows).0
+            } else {
+                Vec::new()
+            },
         })
         .collect();
 
@@ -158,7 +220,11 @@ pub(crate) fn view(w: &Workspace) -> View {
         .iter()
         .zip(w.session.events())
         .enumerate()
-        .map(|(index, (r, e))| JournalView { index, text: describe(e), link: rm_witness::link_hex(r) })
+        .map(|(index, (r, e))| JournalView {
+            index,
+            text: describe(e),
+            link: rm_witness::link_hex(r),
+        })
         .collect();
     let identical = original.rows.len() - navigator.len();
     View {

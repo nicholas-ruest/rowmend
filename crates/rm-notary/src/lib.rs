@@ -58,14 +58,19 @@ pub fn receipt(entries: &[Vec<u8>], index: usize) -> Result<Receipt, SealError> 
     let t = tree(entries);
     let proof = t.prove(index).ok_or(SealError::Index)?;
     let entry = String::from_utf8(entries[index].clone()).map_err(|_| SealError::Format)?;
-    Ok(Receipt { entry, root: hex(&t.root()), proof })
+    Ok(Receipt {
+        entry,
+        root: hex(&t.root()),
+        proof,
+    })
 }
 
 /// Checks a receipt against the root the recipient was given out of band.
 pub fn verify(receipt_json: &str, expected_root: &str) -> Result<String, SealError> {
     let r: Receipt = serde_json::from_str(receipt_json).map_err(|_| SealError::Format)?;
     let root = unhex(expected_root).ok_or(SealError::Format)?;
-    if r.root == expected_root && verify_inclusion(&leaf_hash(r.entry.as_bytes()), &r.proof, &root) {
+    if r.root == expected_root && verify_inclusion(&leaf_hash(r.entry.as_bytes()), &r.proof, &root)
+    {
         Ok(r.entry)
     } else {
         Err(SealError::NotIncluded)
@@ -81,7 +86,10 @@ mod tests {
         let r = receipt(&e, 3).unwrap();
         let json = serde_json::to_string(&r).unwrap();
         assert_eq!(verify(&json, &root(&e)).unwrap(), "d3");
-        assert_eq!(verify(&json.replace("d3", "d4"), &root(&e)), Err(SealError::NotIncluded));
+        assert_eq!(
+            verify(&json.replace("d3", "d4"), &root(&e)),
+            Err(SealError::NotIncluded)
+        );
         assert_eq!(verify(&json, &root(&e[..4])), Err(SealError::NotIncluded));
         assert_eq!(receipt(&e, 9).unwrap_err(), SealError::Index);
     }

@@ -17,24 +17,40 @@ fn cell(s: &mut u64, values: &[Value]) -> Cell {
         return Cell::Settled(a);
     }
     Cell::Open(vec![
-        Candidate { value: a, sides: vec![Side::Left] },
-        Candidate { value: b, sides: vec![Side::Right] },
+        Candidate {
+            value: a,
+            sides: vec![Side::Left],
+        },
+        Candidate {
+            value: b,
+            sides: vec![Side::Right],
+        },
     ])
 }
 
 fn dataset(seed: u64) -> Merged {
     let mut s = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
     let cats = [Value::Text("a".into()), Value::Text("b".into())];
-    let nums: Vec<Value> = [1, 2, 3, 9].iter().map(|n| Value::infer(&n.to_string())).collect();
+    let nums: Vec<Value> = [1, 2, 3, 9]
+        .iter()
+        .map(|n| Value::infer(&n.to_string()))
+        .collect();
     let flags = [Value::Bool(true), Value::Bool(false)];
     let rows = (0..4)
         .map(|i| Row {
             key: format!("k{i}"),
-            presence: if next(&mut s) % 4 == 0 { cell(&mut s, &flags) } else { Cell::Settled(Value::Bool(true)) },
+            presence: if next(&mut s) % 4 == 0 {
+                cell(&mut s, &flags)
+            } else {
+                Cell::Settled(Value::Bool(true))
+            },
             cells: vec![cell(&mut s, &cats), cell(&mut s, &nums)],
         })
         .collect();
-    Merged { columns: vec!["g".into(), "n".into()], rows }
+    Merged {
+        columns: vec!["g".into(), "n".into()],
+        rows,
+    }
 }
 
 fn answers(m: &Merged, checks: &[Check], pick: &dyn Fn(CellRef, usize) -> usize) -> Vec<Answer> {
@@ -46,13 +62,29 @@ fn answers(m: &Merged, checks: &[Check], pick: &dyn Fn(CellRef, usize) -> usize)
         .rows
         .iter()
         .enumerate()
-        .filter(|(i, r)| value(CellRef { row: *i, column: PRESENCE }, &r.presence) == Value::Bool(true))
+        .filter(|(i, r)| {
+            value(
+                CellRef {
+                    row: *i,
+                    column: PRESENCE,
+                },
+                &r.presence,
+            ) == Value::Bool(true)
+        })
         .map(|(i, r)| {
-            let cells = r.cells.iter().enumerate().map(|(j, c)| value(CellRef { row: i, column: j }, c)).collect();
+            let cells = r
+                .cells
+                .iter()
+                .enumerate()
+                .map(|(j, c)| value(CellRef { row: i, column: j }, c))
+                .collect();
             (r.key.as_str(), cells)
         })
         .collect();
-    let rows: Vec<(&str, Vec<&Value>)> = owned.iter().map(|(k, v)| (*k, v.iter().collect())).collect();
+    let rows: Vec<(&str, Vec<&Value>)> = owned
+        .iter()
+        .map(|(k, v)| (*k, v.iter().collect()))
+        .collect();
     checks.iter().map(|c| evaluate(c, &rows)).collect()
 }
 
@@ -79,7 +111,9 @@ fn excluded_cells_never_change_the_answer() {
         let all: Vec<Vec<Answer>> = (0..1usize << open.len())
             .map(|mask| {
                 answers(&m, &checks, &|at, len| {
-                    open.iter().position(|&o| o == at).map_or(0, |b| (mask >> b & 1) % len)
+                    open.iter()
+                        .position(|&o| o == at)
+                        .map_or(0, |b| (mask >> b & 1) % len)
                 })
             })
             .collect();
@@ -92,7 +126,11 @@ fn excluded_cells_never_change_the_answer() {
             let mut seen: BTreeMap<usize, &Answer> = BTreeMap::new();
             for (mask, a) in all.iter().enumerate() {
                 let first = seen.entry(mask & kept).or_insert(&a[i]);
-                assert_eq!(*first, &a[i], "seed {seed} check {:?} data {m:?}", check.text);
+                assert_eq!(
+                    *first, &a[i],
+                    "seed {seed} check {:?} data {m:?}",
+                    check.text
+                );
             }
         }
     }

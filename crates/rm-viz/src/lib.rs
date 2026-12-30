@@ -52,10 +52,18 @@ pub fn navigator(original: &Merged, need: &Necessity, decided: &BTreeSet<CellRef
                 })
                 .collect();
             let needed = stitches.iter().filter(|s| **s == Stitch::Needed).count();
-            (!stitches.is_empty()).then(|| NavItem { key: r.key.clone(), stitches, needed })
+            (!stitches.is_empty()).then(|| NavItem {
+                key: r.key.clone(),
+                stitches,
+                needed,
+            })
         })
         .collect();
-    items.sort_by(|a, b| (a.needed == 0).cmp(&(b.needed == 0)).then_with(|| a.key.cmp(&b.key)));
+    items.sort_by(|a, b| {
+        (a.needed == 0)
+            .cmp(&(b.needed == 0))
+            .then_with(|| a.key.cmp(&b.key))
+    });
     items
 }
 
@@ -67,15 +75,31 @@ mod tests {
     #[test]
     fn needed_records_sort_first_and_states_are_visible() {
         let open = Cell::Open(vec![
-            Candidate { value: Value::Null, sides: vec![Side::Left] },
-            Candidate { value: Value::Bool(true), sides: vec![Side::Right] },
+            Candidate {
+                value: Value::Null,
+                sides: vec![Side::Left],
+            },
+            Candidate {
+                value: Value::Bool(true),
+                sides: vec![Side::Right],
+            },
         ]);
-        let row = |k: &str| Row { key: k.into(), presence: Cell::Settled(Value::Bool(true)), cells: vec![open.clone()] };
-        let m = Merged { columns: vec!["c".into()], rows: vec![row("a"), row("b")] };
+        let row = |k: &str| Row {
+            key: k.into(),
+            presence: Cell::Settled(Value::Bool(true)),
+            cells: vec![open.clone()],
+        };
+        let m = Merged {
+            columns: vec!["c".into()],
+            rows: vec![row("a"), row("b")],
+        };
         let mut need = Necessity::default();
         need.cells.insert(CellRef { row: 1, column: 0 }, vec![0]);
         let nav = navigator(&m, &need, &BTreeSet::new());
-        assert_eq!((nav[0].key.as_str(), nav[0].stitches[0]), ("b", Stitch::Needed));
+        assert_eq!(
+            (nav[0].key.as_str(), nav[0].stitches[0]),
+            ("b", Stitch::Needed)
+        );
         assert_eq!(nav[1].stitches[0], Stitch::Optional);
     }
 }

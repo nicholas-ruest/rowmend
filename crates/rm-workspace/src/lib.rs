@@ -35,14 +35,21 @@ struct Envelope {
 }
 
 fn hex(data: &[u8]) -> String {
-    Sha256::digest(data).iter().map(|b| format!("{b:02x}")).collect()
+    Sha256::digest(data)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 /// Wraps a serializable body.
 pub fn save<T: Serialize>(body: &T) -> Result<String, WorkspaceError> {
     let body = serde_json::to_string(body).map_err(|_| WorkspaceError::Format)?;
-    serde_json::to_string(&Envelope { rowmend: VERSION, sha256: hex(body.as_bytes()), body })
-        .map_err(|_| WorkspaceError::Format)
+    serde_json::to_string(&Envelope {
+        rowmend: VERSION,
+        sha256: hex(body.as_bytes()),
+        body,
+    })
+    .map_err(|_| WorkspaceError::Format)
 }
 
 /// Verifies version and digest, then decodes.
@@ -67,8 +74,14 @@ mod tests {
     fn round_trip_and_refusals() {
         let s = save(&vec![1, 2, 3]).unwrap();
         assert_eq!(load::<Vec<u8>>(&s).unwrap(), [1, 2, 3]);
-        assert_eq!(load::<Vec<u8>>(&s.replace("[1,2,3]", "[1,2,4]")), Err(WorkspaceError::Digest));
-        assert_eq!(load::<Vec<u8>>(&s.replace("\"rowmend\":1", "\"rowmend\":9")), Err(WorkspaceError::Version(9)));
+        assert_eq!(
+            load::<Vec<u8>>(&s.replace("[1,2,3]", "[1,2,4]")),
+            Err(WorkspaceError::Digest)
+        );
+        assert_eq!(
+            load::<Vec<u8>>(&s.replace("\"rowmend\":1", "\"rowmend\":9")),
+            Err(WorkspaceError::Version(9))
+        );
         assert_eq!(load::<Vec<u8>>("{}"), Err(WorkspaceError::Format));
     }
 }

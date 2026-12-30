@@ -27,10 +27,9 @@ fn scalar(v: &Json, at: &str) -> Result<Value, JsonError> {
         Json::Bool(b) => Value::Bool(*b),
         Json::String(s) if s.is_empty() => Value::Null,
         Json::String(s) => Value::infer(s),
-        Json::Number(n) => Value::Num(
-            Dec::parse(&n.to_string())
-                .ok_or_else(|| JsonError::Shape(format!("number {n} in {at} is not exact to 4 places")))?,
-        ),
+        Json::Number(n) => Value::Num(Dec::parse(&n.to_string()).ok_or_else(|| {
+            JsonError::Shape(format!("number {n} in {at} is not exact to 4 places"))
+        })?),
         _ => return Err(JsonError::Shape(format!("nested value in {at}"))),
     })
 }
@@ -41,10 +40,14 @@ pub fn read(text: &str) -> Result<Table, JsonError> {
         return Err(JsonError::TooLarge);
     }
     let doc: Json = serde_json::from_str(text).map_err(|e| JsonError::Syntax(e.to_string()))?;
-    let items = doc.as_array().ok_or_else(|| JsonError::Shape("top level is not an array".into()))?;
+    let items = doc
+        .as_array()
+        .ok_or_else(|| JsonError::Shape("top level is not an array".into()))?;
     let mut columns: Vec<String> = Vec::new();
     for item in items {
-        let obj = item.as_object().ok_or_else(|| JsonError::Shape("element is not an object".into()))?;
+        let obj = item
+            .as_object()
+            .ok_or_else(|| JsonError::Shape("element is not an object".into()))?;
         for k in obj.keys() {
             if !columns.contains(k) {
                 columns.push(k.clone());
@@ -77,7 +80,10 @@ mod tests {
     #[test]
     fn nested_and_inexact_values_are_refused() {
         assert!(matches!(read(r#"[{"a":{}}]"#), Err(JsonError::Shape(_))));
-        assert!(matches!(read(r#"[{"a":0.123456}]"#), Err(JsonError::Shape(_))));
+        assert!(matches!(
+            read(r#"[{"a":0.123456}]"#),
+            Err(JsonError::Shape(_))
+        ));
         assert!(matches!(read("{"), Err(JsonError::Syntax(_))));
     }
 }

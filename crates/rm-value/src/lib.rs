@@ -132,14 +132,18 @@ impl Table {
         }
         for (i, c) in columns.iter().enumerate() {
             if c.trim().is_empty() || c.len() > 64 || columns[..i].contains(c) {
-                return Err(TableError::Header(format!("blank, long or repeated column {c:?}")));
+                return Err(TableError::Header(format!(
+                    "blank, long or repeated column {c:?}"
+                )));
             }
         }
         for (i, r) in rows.iter().enumerate() {
             if r.len() != columns.len() {
                 return Err(TableError::Width(i + 1));
             }
-            if r.iter().any(|v| matches!(v, Value::Text(t) if t.len() > MAX_CELL)) {
+            if r.iter()
+                .any(|v| matches!(v, Value::Text(t) if t.len() > MAX_CELL))
+            {
                 return Err(TableError::TooLarge("cell length"));
             }
         }
@@ -165,6 +169,9 @@ mod tests {
     #[test]
     fn ragged_and_duplicate_headers_are_refused() {
         assert!(Table::new(vec!["a".into(), "a".into()], vec![]).is_err());
-        assert_eq!(Table::new(vec!["a".into()], vec![vec![]]), Err(TableError::Width(1)));
+        assert_eq!(
+            Table::new(vec!["a".into()], vec![vec![]]),
+            Err(TableError::Width(1))
+        );
     }
 }

@@ -51,7 +51,9 @@ fn plain_decimal(s: &str) -> Option<Dec> {
     let (neg, coef) = coef.strip_prefix('-').map_or((false, coef), |c| (true, c));
     let (int, frac) = coef.split_once('.').unwrap_or((coef, ""));
     let digits = format!("{int}{frac}");
-    let shift = exp.checked_sub(i32::try_from(frac.len()).ok()?)?.checked_add(4)?;
+    let shift = exp
+        .checked_sub(i32::try_from(frac.len()).ok()?)?
+        .checked_add(4)?;
     if !(-40..=20).contains(&shift) || digits.len() > 40 {
         return None;
     }
@@ -76,7 +78,10 @@ pub fn read(bytes: &[u8]) -> Result<Table, IonError> {
     let seq = Element::read_all(bytes).map_err(|e| IonError::Syntax(e.to_string()))?;
     let mut items: Vec<&Element> = seq.iter().collect();
     if items.len() == 1 && items[0].ion_type() == IonType::List {
-        items = items[0].as_sequence().map(|s| s.iter().collect()).unwrap_or_default();
+        items = items[0]
+            .as_sequence()
+            .map(|s| s.iter().collect())
+            .unwrap_or_default();
     }
     if items.len() > MAX_ROWS {
         return Err(TableError::TooLarge("row").into());
@@ -84,10 +89,14 @@ pub fn read(bytes: &[u8]) -> Result<Table, IonError> {
     let mut columns: Vec<String> = Vec::new();
     let mut structs = Vec::new();
     for item in items {
-        let s = item.as_struct().ok_or_else(|| IonError::Shape("value is not a struct".into()))?;
+        let s = item
+            .as_struct()
+            .ok_or_else(|| IonError::Shape("value is not a struct".into()))?;
         let mut fields: Vec<(String, Value)> = Vec::new();
         for (name, value) in s.fields() {
-            let name = name.text().ok_or_else(|| IonError::Shape("field name has no text".into()))?;
+            let name = name
+                .text()
+                .ok_or_else(|| IonError::Shape("field name has no text".into()))?;
             if fields.iter().any(|f| f.0 == name) {
                 return Err(IonError::Shape(format!("repeated field {name}")));
             }
@@ -106,7 +115,11 @@ pub fn read(bytes: &[u8]) -> Result<Table, IonError> {
         .map(|f| {
             columns
                 .iter()
-                .map(|c| f.iter().find(|x| &x.0 == c).map_or(Value::Null, |x| x.1.clone()))
+                .map(|c| {
+                    f.iter()
+                        .find(|x| &x.0 == c)
+                        .map_or(Value::Null, |x| x.1.clone())
+                })
                 .collect()
         })
         .collect();

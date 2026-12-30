@@ -16,6 +16,7 @@ async function main(): Promise<void> {
   let failed = notice !== null;
   let showSame = false;
   let listOpen = false;
+  let menuOpen = false;
 
   const announce = h('p', { class: 'sr', 'aria-live': 'polite' });
   document.body.append(announce);
@@ -129,15 +130,33 @@ async function main(): Promise<void> {
         h('p', { class: 'context' }, `${view.navigator.length} records differ · ${view.identical} identical`),
         h(
           'nav',
-          { 'aria-label': 'Workspace' },
-          tool('Open exports', 'open', () => importDialog(engine, after)),
-          tool('Rules', 'rules', () => void rulesDialog(engine, after)),
-          tool('Save', 'save', () => download('rowmend-workspace.json', engine.save())),
-          tool('Restore', 'restore', restoreFile),
-          tool('Reset sample', 'reset', () => {
-            const result = engine.reset();
-            if (result.ok) after('Sample reloaded.');
-          }),
+          { 'aria-label': 'Workspace', class: menuOpen ? 'open' : '' },
+          h(
+            'div',
+            { class: 'secondary' },
+            tool('Open exports', 'open', () => importDialog(engine, after)),
+            tool('Rules', 'rules', () => void rulesDialog(engine, after)),
+            tool('Save', 'save', () => download('rowmend-workspace.json', engine.save())),
+            tool('Restore', 'restore', restoreFile),
+            tool('Reset sample', 'reset', () => {
+              const result = engine.reset();
+              if (result.ok) after('Sample reloaded.');
+            }),
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'menu',
+              'data-focus': 'menu',
+              'aria-expanded': String(menuOpen),
+              onclick: () => {
+                menuOpen = !menuOpen;
+                refresh('menu');
+              },
+            },
+            'Menu',
+          ),
           tool('Undo', 'undo', undo),
           tool('Export', 'export', () => exportDialog(engine, view.needed), view.needed === 0 ? 'primary' : ''),
         ),
@@ -164,7 +183,9 @@ async function main(): Promise<void> {
                   'div',
                   { class: 'rhead' },
                   h('div', {}, h('h2', {}, record.title), h('p', { class: 'key' }, record.key)),
-                  view.next && tool('Next decision', 'next', jumpNext, 'primary'),
+                  view.next
+                    ? tool('Next decision', 'next', jumpNext, 'primary')
+                    : view.conflicts > 0 && tool('Export merged data', 'finish', () => exportDialog(engine, view.needed), 'primary'),
                 ),
                 recordDiff(record, view, actions, showSame, () => {
                   showSame = !showSame;

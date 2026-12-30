@@ -70,7 +70,11 @@ pub struct Session {
 impl Session {
     /// Starts with an empty journal.
     pub fn new(base: Merged) -> Session {
-        Session { base, events: Vec::new(), active: BTreeMap::new() }
+        Session {
+            base,
+            events: Vec::new(),
+            active: BTreeMap::new(),
+        }
     }
 
     /// The undecided merge as ingested.
@@ -90,7 +94,11 @@ impl Session {
 
     /// The conflicting cell at an address, if any.
     pub fn conflict(&self, at: &Address) -> Option<&Cell> {
-        let row = &self.base.rows[self.base.rows.binary_search_by(|r| r.key.cmp(&at.key)).ok()?];
+        let row = &self.base.rows[self
+            .base
+            .rows
+            .binary_search_by(|r| r.key.cmp(&at.key))
+            .ok()?];
         let cell = match &at.column {
             None => &row.presence,
             Some(c) => &row.cells[self.base.columns.iter().position(|x| x == c)?],
@@ -99,7 +107,12 @@ impl Session {
     }
 
     /// Records a choice among the candidates.
-    pub fn decide(&mut self, at: Address, value: Value, actor: &str) -> Result<&Event, ResolveError> {
+    pub fn decide(
+        &mut self,
+        at: Address,
+        value: Value,
+        actor: &str,
+    ) -> Result<&Event, ResolveError> {
         let cell = self.conflict(&at).ok_or(ResolveError::NotOpen)?;
         if !cell.domain().contains(&&value) {
             return Err(ResolveError::NotCandidate);
@@ -107,7 +120,11 @@ impl Session {
         if self.active.contains_key(&at) {
             return Err(ResolveError::Decided);
         }
-        self.push(Event::Decided { at: at.clone(), value: value.clone(), actor: actor.to_owned() })?;
+        self.push(Event::Decided {
+            at: at.clone(),
+            value: value.clone(),
+            actor: actor.to_owned(),
+        })?;
         self.active.insert(at, (value, actor.to_owned()));
         Ok(&self.events[self.events.len() - 1])
     }
@@ -117,7 +134,10 @@ impl Session {
         if !self.active.contains_key(at) {
             return Err(ResolveError::NothingToRevert);
         }
-        self.push(Event::Reverted { at: at.clone(), actor: actor.to_owned() })?;
+        self.push(Event::Reverted {
+            at: at.clone(),
+            actor: actor.to_owned(),
+        })?;
         self.active.remove(at);
         Ok(&self.events[self.events.len() - 1])
     }
@@ -135,7 +155,9 @@ impl Session {
         let mut s = Session::new(base);
         for e in events {
             match e {
-                Event::Decided { at, value, actor } => s.decide(at.clone(), value.clone(), actor)?,
+                Event::Decided { at, value, actor } => {
+                    s.decide(at.clone(), value.clone(), actor)?
+                }
                 Event::Reverted { at, actor } => s.revert(at, actor)?,
             };
         }
@@ -149,7 +171,11 @@ impl Session {
             if let Ok(i) = m.rows.binary_search_by(|r| r.key.cmp(&at.key)) {
                 let cell = match &at.column {
                     None => Some(&mut m.rows[i].presence),
-                    Some(c) => m.columns.iter().position(|x| x == c).map(|j| &mut m.rows[i].cells[j]),
+                    Some(c) => m
+                        .columns
+                        .iter()
+                        .position(|x| x == c)
+                        .map(|j| &mut m.rows[i].cells[j]),
                 };
                 if let Some(cell) = cell {
                     *cell = Cell::Settled(value.clone());
@@ -166,7 +192,10 @@ mod tests {
     use rm_merge::{Candidate, Row, Side};
 
     fn session() -> Session {
-        let c = |v: &str, s| Candidate { value: Value::infer(v), sides: vec![s] };
+        let c = |v: &str, s| Candidate {
+            value: Value::infer(v),
+            sides: vec![s],
+        };
         Session::new(Merged {
             columns: vec!["n".into()],
             rows: vec![Row {
@@ -180,15 +209,32 @@ mod tests {
     #[test]
     fn decide_revert_replay() {
         let mut s = session();
-        let at = Address { key: "a".into(), column: Some("n".into()) };
-        assert_eq!(s.decide(at.clone(), Value::infer("3"), "r").unwrap_err(), ResolveError::NotCandidate);
+        let at = Address {
+            key: "a".into(),
+            column: Some("n".into()),
+        };
+        assert_eq!(
+            s.decide(at.clone(), Value::infer("3"), "r").unwrap_err(),
+            ResolveError::NotCandidate
+        );
         s.decide(at.clone(), Value::infer("2"), "r").unwrap();
         assert_eq!(s.current().open_count(), 0);
-        assert_eq!(s.decide(at.clone(), Value::infer("1"), "r").unwrap_err(), ResolveError::Decided);
+        assert_eq!(
+            s.decide(at.clone(), Value::infer("1"), "r").unwrap_err(),
+            ResolveError::Decided
+        );
         s.revert(&at, "r").unwrap();
         assert_eq!(s.current(), *s.base());
         assert_eq!(s.events().len(), 2);
-        assert_eq!(Session::replay(s.base().clone(), s.events()).unwrap().events(), s.events());
-        assert_eq!(s.revert(&at, "r").unwrap_err(), ResolveError::NothingToRevert);
+        assert_eq!(
+            Session::replay(s.base().clone(), s.events())
+                .unwrap()
+                .events(),
+            s.events()
+        );
+        assert_eq!(
+            s.revert(&at, "r").unwrap_err(),
+            ResolveError::NothingToRevert
+        );
     }
 }

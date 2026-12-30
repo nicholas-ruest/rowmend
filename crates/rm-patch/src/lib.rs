@@ -55,12 +55,20 @@ pub enum Inverse {
 
 /// Applies the merge, filling undecided cells from `fallback`.
 pub fn materialize(m: &Merged, fallback: Side) -> Output {
-    let mut out = Output { columns: m.columns.clone(), rows: Vec::new(), defaulted: Vec::new() };
+    let mut out = Output {
+        columns: m.columns.clone(),
+        rows: Vec::new(),
+        defaulted: Vec::new(),
+    };
     for r in &m.rows {
         let mut take = |column: Option<&String>, c: &Cell| {
             let v = c.prefer(fallback).clone();
             if matches!(c, Cell::Open(_)) {
-                out.defaulted.push(Defaulted { key: r.key.clone(), column: column.cloned(), value: v.clone() });
+                out.defaulted.push(Defaulted {
+                    key: r.key.clone(),
+                    column: column.cloned(),
+                    value: v.clone(),
+                });
             }
             v
         };
@@ -68,7 +76,12 @@ pub fn materialize(m: &Merged, fallback: Side) -> Output {
         if present != Value::Bool(true) {
             continue;
         }
-        let cells = m.columns.iter().zip(&r.cells).map(|(n, c)| take(Some(n), c)).collect();
+        let cells = m
+            .columns
+            .iter()
+            .zip(&r.cells)
+            .map(|(n, c)| take(Some(n), c))
+            .collect();
         out.rows.push((r.key.clone(), cells));
     }
     out
@@ -86,7 +99,11 @@ pub fn inverse(output: &Output, source: &SourceRows) -> Vec<Inverse> {
             Some((_, original)) => {
                 for ((column, now), was) in output.columns.iter().zip(cells).zip(original) {
                     if now != was {
-                        steps.push(Inverse::Set { key: key.clone(), column: column.clone(), value: was.clone() });
+                        steps.push(Inverse::Set {
+                            key: key.clone(),
+                            column: column.clone(),
+                            value: was.clone(),
+                        });
                     }
                 }
             }
@@ -94,7 +111,10 @@ pub fn inverse(output: &Output, source: &SourceRows) -> Vec<Inverse> {
     }
     for (key, cells) in source {
         if !output.rows.iter().any(|r| &r.0 == key) {
-            steps.push(Inverse::Insert { key: key.clone(), cells: cells.clone() });
+            steps.push(Inverse::Insert {
+                key: key.clone(),
+                cells: cells.clone(),
+            });
         }
     }
     steps
@@ -106,7 +126,10 @@ pub fn undo(output: &Output, steps: &[Inverse]) -> SourceRows {
     for s in steps {
         match s {
             Inverse::Set { key, column, value } => {
-                if let (Some(r), Some(i)) = (rows.iter_mut().find(|r| &r.0 == key), output.columns.iter().position(|c| c == column)) {
+                if let (Some(r), Some(i)) = (
+                    rows.iter_mut().find(|r| &r.0 == key),
+                    output.columns.iter().position(|c| c == column),
+                ) {
                     r.1[i] = value.clone();
                 }
             }
@@ -125,7 +148,10 @@ mod tests {
     #[test]
     fn inverse_restores_each_source_exactly() {
         let v = Value::infer;
-        let c = |x: &str, s| Candidate { value: v(x), sides: vec![s] };
+        let c = |x: &str, s| Candidate {
+            value: v(x),
+            sides: vec![s],
+        };
         let m = Merged {
             columns: vec!["n".into()],
             rows: vec![Row {
@@ -136,7 +162,11 @@ mod tests {
         };
         let out = materialize(&m, Side::Right);
         assert_eq!(out.defaulted.len(), 1);
-        for source in [vec![("a".to_owned(), vec![v("1")])], vec![("b".to_owned(), vec![v("9")])], vec![]] {
+        for source in [
+            vec![("a".to_owned(), vec![v("1")])],
+            vec![("b".to_owned(), vec![v("9")])],
+            vec![],
+        ] {
             assert_eq!(undo(&out, &inverse(&out, &source)), source);
         }
     }

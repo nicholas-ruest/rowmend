@@ -70,7 +70,10 @@ function conflictRow(record: RecordView, field: FieldView, view: View, actions: 
           radios[(at + step + radios.length) % radios.length]?.focus();
         }
         const number = Number(e.key);
-        if (number >= 1 && number <= radios.length) radios[number - 1]?.click();
+        if (number >= 1 && number <= radios.length) {
+          radios[number - 1]?.focus();
+          radios[number - 1]?.click();
+        }
       },
     },
     ...cells,

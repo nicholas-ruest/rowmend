@@ -75,7 +75,9 @@ pub fn read(text: &str) -> Result<Table, CsvError> {
         return Err(CsvError::TooLarge);
     }
     let mut all = records(text.trim_start_matches('\u{feff}'))?.into_iter();
-    let header = all.next().ok_or_else(|| TableError::Header("empty file".into()))?;
+    let header = all
+        .next()
+        .ok_or_else(|| TableError::Header("empty file".into()))?;
     let rows = all
         .map(|r| r.iter().map(|s| Value::infer(s)).collect())
         .collect();
@@ -93,7 +95,10 @@ mod tests {
     #[test]
     fn malformed_inputs_are_refused() {
         assert_eq!(read("a\n\"open"), Err(CsvError::Quote(2)));
-        assert!(matches!(read("a,b\n1\n"), Err(CsvError::Table(TableError::Width(1)))));
+        assert!(matches!(
+            read("a,b\n1\n"),
+            Err(CsvError::Table(TableError::Width(1)))
+        ));
         assert!(read("").is_err());
     }
 }

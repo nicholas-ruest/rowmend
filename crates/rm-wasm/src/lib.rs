@@ -19,7 +19,9 @@ impl App {
     /// Opens the synthetic sample.
     #[wasm_bindgen(constructor)]
     pub fn new() -> Result<App, JsError> {
-        Ok(App { inner: Workspace::open(Workspace::sample_inputs()).map_err(js)? })
+        Ok(App {
+            inner: Workspace::open(Workspace::sample_inputs()).map_err(js)?,
+        })
     }
 
     /// Replaces the workspace from new exports; on refusal the old one stays.
@@ -35,8 +37,15 @@ impl App {
     }
 
     /// Decide a conflict.
-    pub fn decide(&mut self, key: &str, column: Option<String>, choice: usize) -> Result<(), JsError> {
-        self.inner.decide(key, column.as_deref(), choice).map_err(js)
+    pub fn decide(
+        &mut self,
+        key: &str,
+        column: Option<String>,
+        choice: usize,
+    ) -> Result<(), JsError> {
+        self.inner
+            .decide(key, column.as_deref(), choice)
+            .map_err(js)
     }
 
     /// Reopen a conflict.

@@ -64,14 +64,20 @@ impl Mapping {
                     .map_or_else(|| c.clone(), |r| r.1.clone())
             })
             .collect();
-        let keep: Vec<usize> = (0..names.len()).filter(|&i| !self.ignore.contains(&names[i])).collect();
+        let keep: Vec<usize> = (0..names.len())
+            .filter(|&i| !self.ignore.contains(&names[i]))
+            .collect();
         let columns: Vec<String> = keep.iter().map(|&i| names[i].clone()).collect();
         for (i, c) in columns.iter().enumerate() {
             if columns[..i].contains(c) {
                 return Err(SchemaError::Collision(c.clone()));
             }
         }
-        let rows = t.rows.iter().map(|r| keep.iter().map(|&i| r[i].clone()).collect()).collect();
+        let rows = t
+            .rows
+            .iter()
+            .map(|r| keep.iter().map(|&i| r[i].clone()).collect())
+            .collect();
         Ok(Table { columns, rows })
     }
 
@@ -100,15 +106,25 @@ mod tests {
     #[test]
     fn renames_and_normalizes() {
         let m = Mapping::parse("rename Email -> email\ncasefold email # ci\ntrim email").unwrap();
-        let t = Table { columns: vec!["Email".into()], rows: vec![] };
+        let t = Table {
+            columns: vec!["Email".into()],
+            rows: vec![],
+        };
         assert_eq!(m.apply(&t).unwrap().columns, ["email"]);
-        assert!(m.same("email", &Value::Text("A@x ".into()), &Value::Text("a@x".into())));
+        assert!(m.same(
+            "email",
+            &Value::Text("A@x ".into()),
+            &Value::Text("a@x".into())
+        ));
     }
     #[test]
     fn collisions_and_unknown_verbs_fail() {
         assert_eq!(Mapping::parse("frobnicate a"), Err(SchemaError::Line(1)));
         let m = Mapping::parse("rename a -> b").unwrap();
-        let t = Table { columns: vec!["a".into(), "b".into()], rows: vec![] };
+        let t = Table {
+            columns: vec!["a".into(), "b".into()],
+            rows: vec![],
+        };
         assert_eq!(m.apply(&t), Err(SchemaError::Collision("b".into())));
     }
 }

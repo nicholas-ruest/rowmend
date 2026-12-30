@@ -22,7 +22,10 @@ fn primary_workflow_settles_checks_with_fewer_than_all_reviews() {
     let reviews = finish(&mut w);
     assert!(reviews < start.conflicts);
     let done = w.view();
-    assert!(done.checks.iter().all(|c| c.settled && !c.answer.is_empty()));
+    assert!(done
+        .checks
+        .iter()
+        .all(|c| c.settled && !c.answer.is_empty()));
     assert!(w.export("csv").unwrap().starts_with("account,"));
     for kind in ["json", "ion", "reverse-left", "reverse-right", "journal"] {
         assert!(!w.export(kind).unwrap().is_empty(), "{kind}");
@@ -50,11 +53,16 @@ fn refused_commands_change_nothing() {
     let root = w.view().root;
     assert!(w.decide("AC-9999", Some("mrr"), 0).is_err());
     assert!(w.decide("AC-1001", Some("mrr"), 9).is_err());
-    assert!(w.apply_rules("def resolve(k, c, s): return 'sideways'").is_err());
+    assert!(w
+        .apply_rules("def resolve(k, c, s): return 'sideways'")
+        .is_err());
     assert_eq!(w.view().root, root);
     let mut bad = Workspace::sample_inputs();
     bad.right.text = "[{".into();
-    assert!(Workspace::open(bad).unwrap_err().0.starts_with("New export"));
+    assert!(Workspace::open(bad)
+        .unwrap_err()
+        .0
+        .starts_with("New export"));
 }
 
 #[test]

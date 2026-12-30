@@ -60,9 +60,16 @@ pub fn ion(o: &Output) -> Result<String, ExportError> {
     let text: String = o
         .rows
         .iter()
-        .map(|r| object(o, &r.1, |n| if n.contains('.') { n } else { format!("{n}.") }) + "\n")
+        .map(|r| {
+            object(
+                o,
+                &r.1,
+                |n| if n.contains('.') { n } else { format!("{n}.") },
+            ) + "\n"
+        })
         .collect();
-    let back = Element::read_all(text.as_bytes()).map_err(|e| ExportError::Verify(e.to_string()))?;
+    let back =
+        Element::read_all(text.as_bytes()).map_err(|e| ExportError::Verify(e.to_string()))?;
     if back.len() != o.rows.len() {
         return Err(ExportError::Verify("row count changed".into()));
     }
@@ -76,7 +83,10 @@ mod tests {
     fn formats_quote_and_type_values() {
         let o = Output {
             columns: vec!["a b".into(), "n".into()],
-            rows: vec![("k".into(), vec![Value::Text("x,\"y\"".into()), Value::infer("12.50")])],
+            rows: vec![(
+                "k".into(),
+                vec![Value::Text("x,\"y\"".into()), Value::infer("12.50")],
+            )],
             defaulted: vec![],
         };
         assert_eq!(csv(&o), "a b,n\r\n\"x,\"\"y\"\"\",12.5\r\n");

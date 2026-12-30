@@ -1,0 +1,73 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-pack,cargo-audit
+      - run: npm ci && npx playwright install --with-deps chromium
+        working-directory: web
+      - name: Fixed validation
+        run: bash scripts/validate.sh 2>&1 | tee validation.log
+        shell: bash -o pipefail {0}
+      - name: Eligibility inventory (informational, expected to report ineligible)
+        run: bash scripts/eligibility.sh || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rowmend-evidence-${{ github.sha }}
+          path: |
+            validation.log
+            web/test-results
+  pages:
+    needs: validate
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-pack
+      - run: npm ci && npm run wasm && npm run build
+        working-directory: web
+      - run: printf '%s\n' "${GITHUB_SHA}" > web/dist/version.txt
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+      - id: deploy
+        uses: actions/deploy-pages@v4

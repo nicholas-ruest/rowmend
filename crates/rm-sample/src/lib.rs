@@ -4,5 +4,5 @@
 mod demo;
 mod generate;
 
-pub use demo::{CHECKS, KEY, LEFT_CSV, MAPPING, RIGHT_JSON, RULES, BASE_CSV};
+pub use demo::{BASE_CSV, CHECKS, KEY, LEFT_CSV, MAPPING, RIGHT_JSON, RULES};
 pub use generate::{scenario, Scenario};

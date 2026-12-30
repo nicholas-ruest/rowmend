@@ -38,7 +38,11 @@ fn field(s: &mut u64, column: usize, row: usize) -> Value {
 /// Builds `rows` accounts; each non-key cell diverges on both sides with ~12% probability.
 pub fn scenario(seed: u64, rows: usize) -> Scenario {
     let mut s = seed ^ 0x5EED;
-    let columns: Vec<String> = ["account", "plan", "status", "mrr", "seats", "region", "email"].map(String::from).to_vec();
+    let columns: Vec<String> = [
+        "account", "plan", "status", "mrr", "seats", "region", "email",
+    ]
+    .map(String::from)
+    .to_vec();
     let mut base = Vec::new();
     let mut left = Vec::new();
     let mut right = Vec::new();
@@ -61,8 +65,16 @@ pub fn scenario(seed: u64, rows: usize) -> Scenario {
         right.push(rt);
         truth.push(t);
     }
-    let table = |rows| Table { columns: columns.clone(), rows };
-    Scenario { base: table(base), left: table(left), right: table(right), truth_right: truth }
+    let table = |rows| Table {
+        columns: columns.clone(),
+        rows,
+    };
+    Scenario {
+        base: table(base),
+        left: table(left),
+        right: table(right),
+        truth_right: truth,
+    }
 }
 
 #[cfg(test)]

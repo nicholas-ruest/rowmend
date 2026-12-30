@@ -22,19 +22,27 @@ pub fn profile(row: &Row, check: &Check) -> RowProfile {
         .filter(|(_, cell)| matches!(cell, Cell::Open(_)))
         .map(|(c, cell)| (c, cell.domain()))
         .collect();
-    let total = open.iter().try_fold(1usize, |n, (_, d)| n.checked_mul(d.len()));
+    let total = open
+        .iter()
+        .try_fold(1usize, |n, (_, d)| n.checked_mul(d.len()));
     let Some(total) = total.filter(|&t| t <= MAX_COMPLETIONS) else {
         // Too wide to enumerate: keep everything and certify nothing.
         let mut outcomes: Vec<Option<(Value, Value)>> = vec![None];
         if let Kind::Sum(c) | Kind::Max(c) | Kind::Distinct(c) | Kind::Top(_, c) = check.kind {
-            let group_domain = check.by.map_or_else(|| vec![&Value::Null], |b| row.cells[b].domain());
+            let group_domain = check
+                .by
+                .map_or_else(|| vec![&Value::Null], |b| row.cells[b].domain());
             for g in group_domain {
                 for m in row.cells[c].domain() {
                     outcomes.push(Some((g.clone(), m.clone())));
                 }
             }
         }
-        return RowProfile { outcomes, pivotal: open.iter().map(|o| o.0).collect(), certain: None };
+        return RowProfile {
+            outcomes,
+            pivotal: open.iter().map(|o| o.0).collect(),
+            certain: None,
+        };
     };
     let base: Vec<&Value> = row.cells.iter().map(|c| c.domain()[0]).collect();
     let mut results = Vec::with_capacity(total);
@@ -51,7 +59,11 @@ pub fn profile(row: &Row, check: &Check) -> RowProfile {
                 values[*column] = v;
             }
         }
-        results.push(if present { check.contribution(&values) } else { None });
+        results.push(if present {
+            check.contribution(&values)
+        } else {
+            None
+        });
     }
     let mut stride = 1;
     let mut pivotal = Vec::new();
@@ -71,9 +83,18 @@ pub fn profile(row: &Row, check: &Check) -> RowProfile {
         .map(|r| r.as_ref())
         .collect::<Option<Vec<_>>>()
         .filter(|all| all.windows(2).all(|w| w[0].0 == w[1].0))
-        .and_then(|all| all.iter().map(|x| &x.1).min().map(|m| (all[0].0.clone(), m.clone())));
+        .and_then(|all| {
+            all.iter()
+                .map(|x| &x.1)
+                .min()
+                .map(|m| (all[0].0.clone(), m.clone()))
+        });
     let mut outcomes = results;
     outcomes.sort();
     outcomes.dedup();
-    RowProfile { outcomes, pivotal, certain }
+    RowProfile {
+        outcomes,
+        pivotal,
+        certain,
+    }
 }

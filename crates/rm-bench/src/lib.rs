@@ -28,14 +28,23 @@ fn answers(m: &Merged, checks: &[Check], fill: Side) -> Vec<Answer> {
         .rows
         .iter()
         .filter(|r| r.presence.prefer(fill) == &Value::Bool(true))
-        .map(|r| (r.key.as_str(), r.cells.iter().map(|c| c.prefer(fill)).collect()))
+        .map(|r| {
+            (
+                r.key.as_str(),
+                r.cells.iter().map(|c| c.prefer(fill)).collect(),
+            )
+        })
         .collect();
     checks.iter().map(|c| evaluate(c, &rows)).collect()
 }
 
 fn settle(m: &mut Merged, at: CellRef, right: bool) {
     let side = if right { Side::Right } else { Side::Left };
-    let cell = if at.column == PRESENCE { &mut m.rows[at.row].presence } else { &mut m.rows[at.row].cells[at.column] };
+    let cell = if at.column == PRESENCE {
+        &mut m.rows[at.row].presence
+    } else {
+        &mut m.rows[at.row].cells[at.column]
+    };
     *cell = Cell::Settled(cell.prefer(side).clone());
 }
 
@@ -43,7 +52,12 @@ fn settle(m: &mut Merged, at: CellRef, right: bool) {
 pub fn run_seed(seed: u64) -> Result<SeedResult, String> {
     let s = rm_sample::scenario(seed, 120);
     let index = |t| Indexed::new(t, "account").map_err(|e| e.to_string());
-    let merged = merge(Some(&index(&s.base)?), &index(&s.left)?, &index(&s.right)?, &|_, a, b| a == b);
+    let merged = merge(
+        Some(&index(&s.base)?),
+        &index(&s.left)?,
+        &index(&s.right)?,
+        &|_, a, b| a == b,
+    );
     let checks = parse(BENCH_CHECKS, &merged.columns).map_err(|e| e.to_string())?;
     let truth = |at: CellRef| s.truth_right[at.row][at.column];
 
@@ -51,7 +65,11 @@ pub fn run_seed(seed: u64) -> Result<SeedResult, String> {
     for (row, r) in merged.rows.iter().enumerate() {
         for (column, c) in r.cells.iter().enumerate() {
             if matches!(c, Cell::Open(_)) {
-                settle(&mut full, CellRef { row, column }, truth(CellRef { row, column }));
+                settle(
+                    &mut full,
+                    CellRef { row, column },
+                    truth(CellRef { row, column }),
+                );
             }
         }
     }
@@ -62,7 +80,12 @@ pub fn run_seed(seed: u64) -> Result<SeedResult, String> {
     loop {
         let need = necessary(&work, &checks);
         // One decision per probe: the cell touching the most checks.
-        let Some(at) = need.cells.iter().max_by_key(|(c, k)| (k.len(), std::cmp::Reverse(**c))).map(|x| *x.0) else {
+        let Some(at) = need
+            .cells
+            .iter()
+            .max_by_key(|(c, k)| (k.len(), std::cmp::Reverse(**c)))
+            .map(|x| *x.0)
+        else {
             break;
         };
         settle(&mut work, at, truth(at));
@@ -70,7 +93,13 @@ pub fn run_seed(seed: u64) -> Result<SeedResult, String> {
     }
     let mismatches = [Side::Left, Side::Right]
         .into_iter()
-        .map(|f| answers(&work, &checks, f).iter().zip(&expected).filter(|(a, b)| a != b).count())
+        .map(|f| {
+            answers(&work, &checks, f)
+                .iter()
+                .zip(&expected)
+                .filter(|(a, b)| a != b)
+                .count()
+        })
         .sum();
     Ok(SeedResult {
         naive: merged.open_count(),
@@ -107,7 +136,10 @@ mod tests {
             baseline += r.baseline;
             candidate += r.candidate;
         }
-        println!("HELDOUT seeds=200 naive={naive} baseline={baseline} candidate={candidate} ratio={:.4}", candidate as f64 / baseline as f64);
+        println!(
+            "HELDOUT seeds=200 naive={naive} baseline={baseline} candidate={candidate} ratio={:.4}",
+            candidate as f64 / baseline as f64
+        );
         assert!(candidate * 100 <= baseline * 85);
     }
 }

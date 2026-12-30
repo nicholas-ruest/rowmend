@@ -14,7 +14,10 @@ pub fn queue(merged: &Merged, need: &Necessity) -> Vec<CellRef> {
         }
     }
     // Finish one record before moving on; most influential record first.
-    rows.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| merged.rows[a.0].key.cmp(&merged.rows[b.0].key)));
+    rows.sort_by(|a, b| {
+        b.1.cmp(&a.1)
+            .then_with(|| merged.rows[a.0].key.cmp(&merged.rows[b.0].key))
+    });
     let mut out = Vec::new();
     for (row, _) in rows {
         let mut cells: Vec<_> = need.cells.iter().filter(|(c, _)| c.row == row).collect();
@@ -32,13 +35,29 @@ mod tests {
     use rm_value::Value;
     #[test]
     fn most_influential_record_leads_and_presence_first() {
-        let row = |k: &str| Row { key: k.into(), presence: Cell::Settled(Value::Bool(true)), cells: vec![] };
-        let m = Merged { columns: vec![], rows: vec![row("a"), row("b")] };
+        let row = |k: &str| Row {
+            key: k.into(),
+            presence: Cell::Settled(Value::Bool(true)),
+            cells: vec![],
+        };
+        let m = Merged {
+            columns: vec![],
+            rows: vec![row("a"), row("b")],
+        };
         let mut n = Necessity::default();
         n.cells.insert(CellRef { row: 0, column: 0 }, vec![0]);
         n.cells.insert(CellRef { row: 1, column: 0 }, vec![0, 1]);
-        n.cells.insert(CellRef { row: 1, column: PRESENCE }, vec![0]);
+        n.cells.insert(
+            CellRef {
+                row: 1,
+                column: PRESENCE,
+            },
+            vec![0],
+        );
         let q = queue(&m, &n);
-        assert_eq!(q.iter().map(|c| (c.row, c.column)).collect::<Vec<_>>(), [(1, PRESENCE), (1, 0), (0, 0)]);
+        assert_eq!(
+            q.iter().map(|c| (c.row, c.column)).collect::<Vec<_>>(),
+            [(1, PRESENCE), (1, 0), (0, 0)]
+        );
     }
 }

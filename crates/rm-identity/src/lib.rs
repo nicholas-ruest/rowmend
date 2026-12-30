@@ -30,7 +30,9 @@ pub struct Indexed<'a> {
 impl<'a> Indexed<'a> {
     /// Indexes a table by `key`; duplicates and blanks are refused.
     pub fn new(table: &'a Table, key: &str) -> Result<Indexed<'a>, IdentityError> {
-        let k = table.col(key).ok_or_else(|| IdentityError::NoKey(key.to_owned()))?;
+        let k = table
+            .col(key)
+            .ok_or_else(|| IdentityError::NoKey(key.to_owned()))?;
         let mut rows = BTreeMap::new();
         for (i, r) in table.rows.iter().enumerate() {
             if r[k] == Value::Null {
@@ -55,11 +57,20 @@ mod tests {
     use super::*;
     #[test]
     fn duplicate_and_blank_keys_are_refused() {
-        let t = |v: Vec<Value>| Table { columns: vec!["id".into()], rows: v.into_iter().map(|x| vec![x]).collect() };
+        let t = |v: Vec<Value>| Table {
+            columns: vec!["id".into()],
+            rows: v.into_iter().map(|x| vec![x]).collect(),
+        };
         let dup = t(vec![Value::infer("1"), Value::infer("1")]);
-        assert_eq!(Indexed::new(&dup, "id").unwrap_err(), IdentityError::Duplicate("1".into()));
+        assert_eq!(
+            Indexed::new(&dup, "id").unwrap_err(),
+            IdentityError::Duplicate("1".into())
+        );
         let blank = t(vec![Value::Null]);
-        assert_eq!(Indexed::new(&blank, "id").unwrap_err(), IdentityError::Blank(1));
+        assert_eq!(
+            Indexed::new(&blank, "id").unwrap_err(),
+            IdentityError::Blank(1)
+        );
         assert!(Indexed::new(&blank, "nope").is_err());
     }
 }
