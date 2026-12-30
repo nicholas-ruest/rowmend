@@ -91,8 +91,16 @@ pub struct Merged {
 impl Merged {
     /// Domain event: what the merge settled alone and what it could not.
     pub fn diverged(&self) -> DivergenceFound {
-        let orphaned = self.rows.iter().filter(|r| r.presence.domain() == vec![&Value::Bool(false)]).count();
-        DivergenceFound { records: self.rows.len(), conflicts: self.open_count(), dropped: orphaned }
+        let orphaned = self
+            .rows
+            .iter()
+            .filter(|r| r.presence.domain() == vec![&Value::Bool(false)])
+            .count();
+        DivergenceFound {
+            records: self.rows.len(),
+            conflicts: self.open_count(),
+            dropped: orphaned,
+        }
     }
 
     /// Count of undecided cells including row presence.

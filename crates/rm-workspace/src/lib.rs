@@ -7,7 +7,7 @@ use sha2::{Digest, Sha256};
 /// Current format version.
 pub const VERSION: u32 = 2;
 /// Largest accepted snapshot.
-pub const MAX_SNAPSHOT: usize = 12_000_000;
+pub const MAX_SNAPSHOT: usize = 48_000_000;
 
 /// Why a snapshot was refused.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
@@ -44,12 +44,17 @@ fn hex(data: &[u8]) -> String {
 /// Wraps a serializable body.
 pub fn save<T: Serialize>(body: &T) -> Result<String, WorkspaceError> {
     let body = serde_json::to_string(body).map_err(|_| WorkspaceError::Format)?;
-    serde_json::to_string(&Envelope {
+    let text = serde_json::to_string(&Envelope {
         rowmend: VERSION,
         sha256: hex(body.as_bytes()),
         body,
     })
-    .map_err(|_| WorkspaceError::Format)
+    .map_err(|_| WorkspaceError::Format)?;
+    // Never write a file that `load` would refuse.
+    if text.len() > MAX_SNAPSHOT {
+        return Err(WorkspaceError::TooLarge);
+    }
+    Ok(text)
 }
 
 /// Verifies version and digest, then decodes.

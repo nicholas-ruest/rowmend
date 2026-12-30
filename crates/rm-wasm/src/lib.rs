@@ -37,8 +37,15 @@ impl App {
     }
 
     /// Decide a conflict; returns the text of checks that just settled.
-    pub fn decide(&mut self, key: &str, column: Option<String>, choice: usize) -> Result<Vec<String>, JsError> {
-        self.inner.decide(key, column.as_deref(), choice).map_err(js)
+    pub fn decide(
+        &mut self,
+        key: &str,
+        column: Option<String>,
+        choice: usize,
+    ) -> Result<Vec<String>, JsError> {
+        self.inner
+            .decide(key, column.as_deref(), choice)
+            .map_err(js)
     }
 
     /// Reopen a conflict.

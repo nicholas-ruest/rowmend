@@ -55,7 +55,9 @@ impl<'a> Indexed<'a> {
 
     /// Domain event: every row received a unique identity.
     pub fn identified(&self) -> RowsIdentified {
-        RowsIdentified { rows: self.rows.len() }
+        RowsIdentified {
+            rows: self.rows.len(),
+        }
     }
 
     /// The value of `column` for `key`, if both exist.

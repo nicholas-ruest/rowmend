@@ -62,20 +62,40 @@ impl Workspace {
     /// Signs a receipt over every file of the finished cutover.
     pub fn receipt(&self, seed: &[u8; 32]) -> Result<String, Refused> {
         let inputs = serde_json::to_string(&self.inputs).map_err(refuse)?;
-        let mut files = vec![("rowmend-inputs.json", "exports, mapping and checks as reviewed", inputs)];
+        let mut files = vec![(
+            "rowmend-inputs.json",
+            "exports, mapping and checks as reviewed",
+            inputs,
+        )];
         for (kind, name, role) in [
             ("csv", "rowmend-merged.csv", "merged data"),
             ("json", "rowmend-merged.json", "merged data"),
             ("ion", "rowmend-merged.ion", "merged data"),
-            ("reverse-left", "rowmend-reverse-legacy.json", "way back to the legacy export"),
-            ("reverse-right", "rowmend-reverse-new.json", "way back to the new export"),
-            ("journal", "rowmend-journal.json", "decision journal with inclusion proofs"),
+            (
+                "reverse-left",
+                "rowmend-reverse-legacy.json",
+                "way back to the legacy export",
+            ),
+            (
+                "reverse-right",
+                "rowmend-reverse-new.json",
+                "way back to the new export",
+            ),
+            (
+                "journal",
+                "rowmend-journal.json",
+                "decision journal with inclusion proofs",
+            ),
         ] {
             files.push((name, role, self.export(kind)?));
         }
         let artifacts: Vec<rm_attest::Artifact> = files
             .iter()
-            .map(|f| rm_attest::Artifact { name: f.0, role: f.1, bytes: f.2.as_bytes() })
+            .map(|f| rm_attest::Artifact {
+                name: f.0,
+                role: f.1,
+                bytes: f.2.as_bytes(),
+            })
             .collect();
         rm_attest::sign(seed, &artifacts).map_err(refuse)
     }
@@ -83,6 +103,9 @@ impl Workspace {
     /// Verifies a downloaded file against a receipt, independent of the open workspace.
     pub fn verify_receipt(receipt: &str, file: &[u8]) -> Result<String, Refused> {
         let (name, key) = rm_attest::identify(receipt, file).map_err(refuse)?;
-        Ok(format!("{name} matches the signed receipt. Signer key {}", &key[..16]))
+        Ok(format!(
+            "{name} matches the signed receipt. Signer key {}",
+            &key[..16]
+        ))
     }
 }

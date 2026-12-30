@@ -149,8 +149,14 @@ fn filtered_out_rows_need_no_review() {
 
 #[test]
 fn settling_is_reported_once() {
-    let was = Necessity { cells: BTreeMap::new(), per_check: vec![2, 0] };
-    let now = Necessity { cells: BTreeMap::new(), per_check: vec![0, 0] };
+    let was = Necessity {
+        cells: BTreeMap::new(),
+        per_check: vec![2, 0],
+    };
+    let now = Necessity {
+        cells: BTreeMap::new(),
+        per_check: vec![0, 0],
+    };
     assert_eq!(newly_settled(&was, &now), [CheckSettled { check: 0 }]);
     assert!(newly_settled(&now, &now).is_empty());
 }

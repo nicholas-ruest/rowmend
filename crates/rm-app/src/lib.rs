@@ -97,11 +97,15 @@ impl Workspace {
         let mut report = Vec::new();
         let mut load = |name: &str, s: &Source| -> Result<Table, Refused> {
             let raw = read(name, s)?;
-            let aligned = mapping.apply(&raw).map_err(|e| Refused(format!("{name} export: {e}")))?;
+            let aligned = mapping
+                .apply(&raw)
+                .map_err(|e| Refused(format!("{name} export: {e}")))?;
             let did = mapping.aligned(&raw, &aligned);
             report.push(format!(
                 "{name}: {} rows, {} columns renamed, {} ignored",
-                aligned.rows.len(), did.renamed, did.ignored
+                aligned.rows.len(),
+                did.renamed,
+                did.ignored
             ));
             Ok(aligned)
         };
@@ -124,7 +128,9 @@ impl Workspace {
         }
         report.push(format!(
             "Matched by {}: {} legacy keys, {} new keys",
-            inputs.key, l.identified().rows, r.identified().rows
+            inputs.key,
+            l.identified().rows,
+            r.identified().rows
         ));
         let found = merged.diverged();
         report.push(format!(
@@ -181,10 +187,13 @@ impl Workspace {
             .and_then(|c| c.domain().get(choice).map(|v| (*v).clone()))
             .ok_or_else(|| Refused("that choice does not exist".into()))?;
         // Changing an existing decision is a revert followed by a decision, both journalled.
-        if self.session.active().contains_key(&at) {
-            self.session.revert(&at, "reviewer").map_err(refuse)?;
+        // Work on a copy so that a refused decision leaves the earlier one in force.
+        let mut next = self.session.clone();
+        if next.active().contains_key(&at) {
+            next.revert(&at, "reviewer").map_err(refuse)?;
         }
-        self.session.decide(at, value, "reviewer").map_err(refuse)?;
+        next.decide(at, value, "reviewer").map_err(refuse)?;
+        self.session = next;
         Ok(rm_necessity::newly_settled(&before, &self.probe())
             .iter()
             .map(|e| self.checks[e.check].text.clone())

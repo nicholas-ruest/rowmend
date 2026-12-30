@@ -84,7 +84,12 @@ pub struct Link {
 pub fn links(entries: &[Vec<u8>]) -> Vec<Link> {
     chain(entries)
         .iter()
-        .map(|r| Link { sequence: r.sequence, prev: r.prev_hash, hash: r.record_hash, payload: u64::from_le_bytes(r.payload) })
+        .map(|r| Link {
+            sequence: r.sequence,
+            prev: r.prev_hash,
+            hash: r.record_hash,
+            payload: u64::from_le_bytes(r.payload),
+        })
         .collect()
 }
 

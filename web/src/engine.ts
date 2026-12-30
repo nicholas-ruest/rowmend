@@ -32,7 +32,13 @@ export class Engine {
     } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : String(error) };
     }
-    if (persist) writeStore(this.app.save());
+    if (persist) {
+      try {
+        writeStore(this.app.save());
+      } catch {
+        // Too large to save: the change stands for this session.
+      }
+    }
     return { ok: true };
   }
 

@@ -120,6 +120,10 @@ impl Session {
         if self.active.contains_key(&at) {
             return Err(ResolveError::Decided);
         }
+        // Keep room to reopen every live decision, including this one.
+        if self.events.len() + self.active.len() + 2 > MAX_EVENTS {
+            return Err(ResolveError::Full);
+        }
         self.push(Event::Decided {
             at: at.clone(),
             value: value.clone(),
@@ -204,6 +208,20 @@ mod tests {
                 cells: vec![Cell::Open(vec![c("1", Side::Left), c("2", Side::Right)])],
             }],
         })
+    }
+
+    #[test]
+    fn a_full_journal_refuses_decisions_but_never_reverts() {
+        let mut s = session();
+        let at = Address {
+            key: "a".into(),
+            column: Some("n".into()),
+        };
+        while s.decide(at.clone(), Value::infer("1"), "r").is_ok() {
+            s.revert(&at, "r").unwrap();
+        }
+        assert!(s.events().len() <= MAX_EVENTS);
+        assert!(s.active().is_empty());
     }
 
     #[test]

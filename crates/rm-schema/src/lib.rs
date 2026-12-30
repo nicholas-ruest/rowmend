@@ -92,8 +92,15 @@ impl Mapping {
 
     /// Domain event: what alignment did to one export.
     pub fn aligned(&self, before: &Table, after: &Table) -> ColumnsAligned {
-        let renamed = before.columns.iter().filter(|c| self.renames.iter().any(|r| &&r.0 == c)).count();
-        ColumnsAligned { renamed, ignored: before.columns.len() - after.columns.len() }
+        let renamed = before
+            .columns
+            .iter()
+            .filter(|c| self.renames.iter().any(|r| &&r.0 == c))
+            .count();
+        ColumnsAligned {
+            renamed,
+            ignored: before.columns.len() - after.columns.len(),
+        }
     }
 
     /// Whether two values are the same after the declared normalization.
@@ -126,7 +133,13 @@ mod tests {
             rows: vec![],
         };
         assert_eq!(m.apply(&t).unwrap().columns, ["email"]);
-        assert_eq!(m.aligned(&t, &m.apply(&t).unwrap()), ColumnsAligned { renamed: 1, ignored: 0 });
+        assert_eq!(
+            m.aligned(&t, &m.apply(&t).unwrap()),
+            ColumnsAligned {
+                renamed: 1,
+                ignored: 0
+            }
+        );
         assert!(m.same(
             "email",
             &Value::Text("A@x ".into()),

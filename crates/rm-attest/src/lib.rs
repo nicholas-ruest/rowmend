@@ -8,7 +8,9 @@
 #![forbid(unsafe_code)]
 
 use ed25519_dalek::SigningKey;
-use ruflo_kernel::witness::{sha256_hex, sign_manifest, verify_manifest, WitnessEntry, WitnessManifest};
+use ruflo_kernel::witness::{
+    sha256_hex, sign_manifest, verify_manifest, WitnessEntry, WitnessManifest,
+};
 
 const HARNESS: &str = "rowmend";
 
@@ -50,8 +52,13 @@ pub fn sign(seed: &[u8; 32], artifacts: &[Artifact]) -> Result<String, AttestErr
             sha256: sha256_hex(a.bytes),
         })
         .collect();
-    let manifest = sign_manifest(&SigningKey::from_bytes(seed), HARNESS, env!("CARGO_PKG_VERSION"), entries)
-        .map_err(|_| AttestError::Format)?;
+    let manifest = sign_manifest(
+        &SigningKey::from_bytes(seed),
+        HARNESS,
+        env!("CARGO_PKG_VERSION"),
+        entries,
+    )
+    .map_err(|_| AttestError::Format)?;
     serde_json::to_string_pretty(&manifest).map_err(|_| AttestError::Format)
 }
 
@@ -73,7 +80,11 @@ fn open(receipt: &str) -> Result<WitnessManifest, AttestError> {
 /// Checks the signature, then one file. Returns the signing public key.
 pub fn check(receipt: &str, name: &str, bytes: &[u8]) -> Result<String, AttestError> {
     let m = open(receipt)?;
-    let entry = m.entries.iter().find(|e| e.id == name).ok_or_else(|| AttestError::Unlisted(name.to_owned()))?;
+    let entry = m
+        .entries
+        .iter()
+        .find(|e| e.id == name)
+        .ok_or_else(|| AttestError::Unlisted(name.to_owned()))?;
     if entry.sha256 != sha256_hex(bytes) {
         return Err(AttestError::Changed(name.to_owned()));
     }
@@ -96,7 +107,15 @@ mod tests {
     use super::*;
 
     fn receipt() -> String {
-        sign(&[9; 32], &[Artifact { name: "merged.csv", role: "merged", bytes: b"a,b\n" }]).unwrap()
+        sign(
+            &[9; 32],
+            &[Artifact {
+                name: "merged.csv",
+                role: "merged",
+                bytes: b"a,b\n",
+            }],
+        )
+        .unwrap()
     }
 
     #[test]
@@ -104,14 +123,27 @@ mod tests {
         let r = receipt();
         assert_eq!(check(&r, "merged.csv", b"a,b\n").unwrap().len(), 64);
         assert_eq!(identify(&r, b"a,b\n").unwrap().0, "merged.csv");
-        assert_eq!(check(&r, "merged.csv", b"a,c\n"), Err(AttestError::Changed("merged.csv".into())));
-        assert_eq!(check(&r, "other", b""), Err(AttestError::Unlisted("other".into())));
+        assert_eq!(
+            check(&r, "merged.csv", b"a,c\n"),
+            Err(AttestError::Changed("merged.csv".into()))
+        );
+        assert_eq!(
+            check(&r, "other", b""),
+            Err(AttestError::Unlisted("other".into()))
+        );
     }
 
     #[test]
     fn edited_receipts_are_refused() {
         let r = receipt();
-        assert_eq!(check(&r.replace("\"merged\"", "\"swapped\""), "merged.csv", b"a,b\n"), Err(AttestError::Signature));
+        assert_eq!(
+            check(
+                &r.replace("\"merged\"", "\"swapped\""),
+                "merged.csv",
+                b"a,b\n"
+            ),
+            Err(AttestError::Signature)
+        );
         assert_eq!(check("{}", "merged.csv", b""), Err(AttestError::Format));
     }
 }
