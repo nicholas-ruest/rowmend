@@ -1,3 +1,24 @@
+# Independent review of the current build (2026-12-29, fresh Claude agent, read-only)
+
+Summary of the second reviewer's report. The gate reads the five verdict lines below.
+
+- Crates: about 18 qualify of 24 counted; several are very small or overlap (rm-patch and rm-cutover).
+- Bounded contexts: about 5 behave as domain contexts; pipeline values are presented as aggregates, and there are no repository or port traits.
+- Decision records: more than 25 hold up.
+- Integrations: rvm-witness adds little over the file digest, RuCelium proofs are redundant beside the signed receipt, and no enterprise integration is indispensable.
+- Concept: 61/100 (relevance 19, pain 14, repeat use 7, differentiation 8, integration 4, feasibility 9).
+- Also unmet: no public demo; concept comparison written after implementation began; no distinctive visualization; benchmark baseline is weak and candidate stopping is adaptive against hidden truth; some persistence and orchestration stays in TypeScript.
+
+VERDICT CRATES: FAIL
+VERDICT CONTEXTS: FAIL
+VERDICT ADRS: PASS
+VERDICT INTEGRATIONS: FAIL
+VERDICT CONCEPT: FAIL
+
+Fixed after this review, not re-reviewed: preflight with a legacy-only column; key typing creating undecidable conflicts; restore of a forged approval; self-approval through look-alike spacing or invisible characters; a lost withdrawal record; equivalent spellings rewriting the target; overstated Ion and inclusion-proof claims.
+
+---
+
 # Independent review (2026-12-29, separate Claude agent, read-only)
 
 The reviewer's report follows verbatim, except that one sentence naming a local directory was replaced.
@@ -83,7 +104,7 @@ Not addressed: the crate, bounded-context and decision-record findings, and the 
 
 ---
 
-VERDICT CRATES: FAIL
-VERDICT CONTEXTS: FAIL
-VERDICT ADRS: FAIL
-VERDICT INTEGRATIONS: FAIL
+Earlier verdict CRATES: FAIL
+Earlier verdict CONTEXTS: FAIL
+Earlier verdict ADRS: FAIL
+Earlier verdict INTEGRATIONS: FAIL

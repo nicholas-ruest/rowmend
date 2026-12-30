@@ -104,9 +104,12 @@ fn invisible(c: char) -> bool {
 }
 
 fn name(n: &str) -> Result<String, SignoffError> {
+    if n.trim().chars().any(char::is_control) {
+        return Err(SignoffError::Name);
+    }
     let visible: String = n.chars().filter(|c| !invisible(*c)).nfc().collect();
     let n = visible.split_whitespace().collect::<Vec<_>>().join(" ");
-    if n.is_empty() || n.chars().count() > MAX_NAME || n.chars().any(char::is_control) {
+    if n.is_empty() || n.chars().count() > MAX_NAME {
         return Err(SignoffError::Name);
     }
     Ok(n)
@@ -152,9 +155,6 @@ impl Signoff {
         ) {
             return Err(SignoffError::Already);
         }
-        if self.events.len() + 3 > MAX_HISTORY {
-            return Err(SignoffError::Full);
-        }
         self.record(SignoffEvent::Submitted {
             by: name(by)?,
             digest: digest.to_owned(),
@@ -196,7 +196,8 @@ impl Signoff {
     }
 
     fn record(&mut self, event: SignoffEvent) -> Result<(), SignoffError> {
-        if self.events.len() >= MAX_HISTORY {
+        // Room for this event and for the withdrawal that may follow it.
+        if self.events.len() + 2 > MAX_HISTORY {
             return Err(SignoffError::Full);
         }
         self.apply(&event);
