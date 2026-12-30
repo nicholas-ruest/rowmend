@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+rm-attest.workspace = true
 ts-rs.workspace = true
 rm-value.workspace = true
 rm-ingest-csv.workspace = true

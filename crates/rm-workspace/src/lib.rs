@@ -5,7 +5,7 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 /// Current format version.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 /// Largest accepted snapshot.
 pub const MAX_SNAPSHOT: usize = 12_000_000;
 
@@ -79,7 +79,7 @@ mod tests {
             Err(WorkspaceError::Digest)
         );
         assert_eq!(
-            load::<Vec<u8>>(&s.replace("\"rowmend\":1", "\"rowmend\":9")),
+            load::<Vec<u8>>(&s.replace("\"rowmend\":2", "\"rowmend\":9")),
             Err(WorkspaceError::Version(9))
         );
         assert_eq!(load::<Vec<u8>>("{}"), Err(WorkspaceError::Format));

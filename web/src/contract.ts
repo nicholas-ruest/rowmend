@@ -154,4 +154,8 @@ journal: Array<JournalView>,
 /**
  * Merkle root of the journal.
  */
-root: string, };
+root: string, 
+/**
+ * What ingestion, alignment, identity and merge did, in words.
+ */
+report: Array<string>, };

@@ -36,16 +36,9 @@ impl App {
         serde_json::to_string(&self.inner.view()).map_err(js)
     }
 
-    /// Decide a conflict.
-    pub fn decide(
-        &mut self,
-        key: &str,
-        column: Option<String>,
-        choice: usize,
-    ) -> Result<(), JsError> {
-        self.inner
-            .decide(key, column.as_deref(), choice)
-            .map_err(js)
+    /// Decide a conflict; returns the text of checks that just settled.
+    pub fn decide(&mut self, key: &str, column: Option<String>, choice: usize) -> Result<Vec<String>, JsError> {
+        self.inner.decide(key, column.as_deref(), choice).map_err(js)
     }
 
     /// Reopen a conflict.
@@ -66,6 +59,30 @@ impl App {
     /// Export text.
     pub fn export(&self, kind: &str) -> Result<String, JsError> {
         self.inner.export(kind).map_err(js)
+    }
+
+    /// A fresh signing seed, hex encoded, from the browser's secure random source.
+    pub fn new_seed() -> Result<String, JsError> {
+        let mut seed = [0u8; 32];
+        getrandom::fill(&mut seed).map_err(js)?;
+        Ok(seed.iter().map(|b| format!("{b:02x}")).collect())
+    }
+
+    /// Signed receipt over every export.
+    pub fn receipt(&self, seed_hex: &str) -> Result<String, JsError> {
+        let mut seed = [0u8; 32];
+        if seed_hex.len() != 64 || !seed_hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(js("the signing key is unreadable"));
+        }
+        for (i, b) in seed.iter_mut().enumerate() {
+            *b = u8::from_str_radix(&seed_hex[i * 2..i * 2 + 2], 16).map_err(js)?;
+        }
+        self.inner.receipt(&seed).map_err(js)
+    }
+
+    /// Verify a file against a receipt.
+    pub fn verify_receipt(receipt: &str, file: &[u8]) -> Result<String, JsError> {
+        Workspace::verify_receipt(receipt, file).map_err(js)
     }
 
     /// Durable snapshot.

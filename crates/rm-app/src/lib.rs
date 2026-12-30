@@ -1,6 +1,7 @@
 //! Application service: commands in, view out. A refused command changes nothing.
 #![forbid(unsafe_code)]
 
+mod export;
 mod project;
 mod view;
 
@@ -8,7 +9,7 @@ pub use view::{CheckView, Choice, FieldView, JournalView, RecordView, View};
 
 use rm_checks::Check;
 use rm_identity::Indexed;
-use rm_merge::{merge, Side};
+use rm_merge::merge;
 use rm_resolution::{Address, Event, Session};
 use rm_schema::Mapping;
 use rm_value::Table;
@@ -93,10 +94,16 @@ impl Workspace {
     /// Ingests, aligns, matches and merges the exports.
     pub fn open(inputs: Inputs) -> Result<Workspace, Refused> {
         let mapping = Mapping::parse(&inputs.mapping).map_err(refuse)?;
-        let load = |name: &str, s: &Source| -> Result<Table, Refused> {
-            mapping
-                .apply(&read(name, s)?)
-                .map_err(|e| Refused(format!("{name} export: {e}")))
+        let mut report = Vec::new();
+        let mut load = |name: &str, s: &Source| -> Result<Table, Refused> {
+            let raw = read(name, s)?;
+            let aligned = mapping.apply(&raw).map_err(|e| Refused(format!("{name} export: {e}")))?;
+            let did = mapping.aligned(&raw, &aligned);
+            report.push(format!(
+                "{name}: {} rows, {} columns renamed, {} ignored",
+                aligned.rows.len(), did.renamed, did.ignored
+            ));
+            Ok(aligned)
         };
         let left = load("Legacy", &inputs.left)?;
         let right = load("New", &inputs.right)?;
@@ -115,6 +122,15 @@ impl Workspace {
         if merged.columns.len() > rm_value::MAX_COLS || merged.rows.len() > rm_value::MAX_ROWS {
             return Err(Refused("the merged result exceeds the size limits".into()));
         }
+        report.push(format!(
+            "Matched by {}: {} legacy keys, {} new keys",
+            inputs.key, l.identified().rows, r.identified().rows
+        ));
+        let found = merged.diverged();
+        report.push(format!(
+            "{} records, {} conflicting cells, {} dropped because one side deleted them unchanged",
+            found.records, found.conflicts, found.dropped
+        ));
         let checks = rm_checks::parse(&inputs.checks, &merged.columns).map_err(refuse)?;
         if checks.is_empty() {
             return Err(Refused("add at least one cutover check".into()));
@@ -126,6 +142,7 @@ impl Workspace {
             right,
             base,
             checks,
+            report,
         })
     }
 
@@ -142,13 +159,18 @@ impl Workspace {
             .collect()
     }
 
-    /// Picks candidate `choice` for a conflict.
+    fn probe(&self) -> rm_necessity::Necessity {
+        rm_necessity::necessary(&self.session.current(), &self.checks)
+    }
+
+    /// Picks candidate `choice` for a conflict; returns the checks it settled.
     pub fn decide(
         &mut self,
         key: &str,
         column: Option<&str>,
         choice: usize,
-    ) -> Result<(), Refused> {
+    ) -> Result<Vec<String>, Refused> {
+        let before = self.probe();
         let at = Address {
             key: key.to_owned(),
             column: column.map(str::to_owned),
@@ -162,10 +184,11 @@ impl Workspace {
         if self.session.active().contains_key(&at) {
             self.session.revert(&at, "reviewer").map_err(refuse)?;
         }
-        self.session
-            .decide(at, value, "reviewer")
-            .map(|_| ())
-            .map_err(refuse)
+        self.session.decide(at, value, "reviewer").map_err(refuse)?;
+        Ok(rm_necessity::newly_settled(&before, &self.probe())
+            .iter()
+            .map(|e| self.checks[e.check].text.clone())
+            .collect())
     }
 
     /// Reopens one decision.
@@ -214,65 +237,12 @@ impl Workspace {
         Ok(count)
     }
 
-    /// `csv`, `json`, `ion`, `reverse-left`, `reverse-right` or `journal`.
-    pub fn export(&self, kind: &str) -> Result<String, Refused> {
-        if kind == "journal" {
-            let entries = self.entries();
-            let receipts: Result<Vec<_>, _> = (0..entries.len())
-                .map(|i| rm_notary::receipt(&entries, i))
-                .collect();
-            let doc = serde_json::json!({ "root": rm_notary::root(&entries), "receipts": receipts.map_err(refuse)? });
-            return serde_json::to_string_pretty(&doc).map_err(refuse);
-        }
-        let open = self.view().needed;
-        if open > 0 {
-            return Err(Refused(format!(
-                "{open} conflicts can still change a check; decide them before exporting"
-            )));
-        }
-        let output = rm_patch::materialize(&self.session.current(), Side::Right);
-        let source = |t: &Table| -> rm_patch::SourceRows {
-            let k = t.col(&self.inputs.key).unwrap_or(0);
-            let mut rows: rm_patch::SourceRows = t
-                .rows
-                .iter()
-                .map(|r| {
-                    let cells = output
-                        .columns
-                        .iter()
-                        .map(|c| t.col(c).map_or(rm_value::Value::Null, |i| r[i].clone()));
-                    (r[k].render(), cells.collect())
-                })
-                .collect();
-            rows.sort_by(|a, b| a.0.cmp(&b.0));
-            rows
-        };
-        let reverse = |t: &Table| -> Result<String, Refused> {
-            let rows = source(t);
-            let steps = rm_patch::inverse(&output, &rows);
-            if rm_patch::undo(&output, &steps) != rows {
-                return Err(Refused("reverse patch failed its round-trip check".into()));
-            }
-            serde_json::to_string_pretty(
-                &serde_json::json!({ "steps": steps, "defaulted": output.defaulted }),
-            )
-            .map_err(refuse)
-        };
-        match kind {
-            "csv" => Ok(rm_export::csv(&output)),
-            "json" => Ok(rm_export::json(&output)),
-            "ion" => rm_export::ion(&output).map_err(refuse),
-            "reverse-left" => reverse(&self.left),
-            "reverse-right" => reverse(&self.right),
-            _ => Err(Refused("unknown export".into())),
-        }
-    }
-
     /// Durable snapshot.
     pub fn save(&self) -> Result<String, Refused> {
         rm_workspace::save(&Snapshot {
             inputs: self.inputs.clone(),
             events: self.session.events().to_vec(),
+            witness: rm_witness::links(&self.entries()),
         })
         .map_err(refuse)
     }
@@ -282,7 +252,7 @@ impl Workspace {
         let s: Snapshot = rm_workspace::load(text).map_err(refuse)?;
         let mut w = Workspace::open(s.inputs)?;
         w.session = Session::replay(w.session.base().clone(), &s.events).map_err(refuse)?;
-        rm_witness::verify(&rm_witness::chain(&w.entries()), &w.entries()).map_err(refuse)?;
+        rm_witness::verify_links(&s.witness, &w.entries()).map_err(refuse)?;
         Ok(w)
     }
 

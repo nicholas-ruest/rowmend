@@ -72,3 +72,35 @@ fn rules_apply_atomically_and_are_attributed() {
     assert!(n > 0);
     assert!(w.view().journal.iter().all(|j| j.text.starts_with("rules")));
 }
+
+#[test]
+fn signed_receipt_accepts_real_files_and_rejects_edits() {
+    let mut w = sample();
+    assert!(w.receipt(&[1; 32]).is_err(), "unsettled work cannot be signed");
+    finish(&mut w);
+    let receipt = w.receipt(&[1; 32]).unwrap();
+    let csv = w.export("csv").unwrap();
+    assert!(Workspace::verify_receipt(&receipt, csv.as_bytes()).unwrap().starts_with("rowmend-merged.csv"));
+    assert!(Workspace::verify_receipt(&receipt, csv.replace("AC-1001", "AC-0000").as_bytes()).is_err());
+    assert!(w.view().report.iter().any(|l| l.contains("conflicting cells")));
+}
+
+#[test]
+fn restore_refuses_a_journal_whose_witness_links_disagree() {
+    let mut w = sample();
+    finish(&mut w);
+    let mut body: Snapshot = rm_workspace::load(&w.save().unwrap()).unwrap();
+    body.events.pop();
+    let forged = rm_workspace::save(&body).unwrap();
+    assert!(Workspace::restore(&forged).unwrap_err().0.contains("journal"));
+}
+
+#[test]
+fn deciding_reports_the_checks_it_settles() {
+    let mut w = sample();
+    let mut settled = 0;
+    while let Some((key, column)) = w.view().next {
+        settled += w.decide(&key, column.as_deref(), 0).unwrap().len();
+    }
+    assert_eq!(settled, 2);
+}
